@@ -2,7 +2,7 @@
    MOTOR DE DATOS — BLADE & CROWN BARBER CLUB
    ========================================================= */
 (function () {
-  const STORAGE_KEY = "blade_crown_barber_v1";
+  const STORAGE_KEY = "blade_crown_barber_v2";
   const TODAY = new Date();
 
   function isoDate(offsetDays = 0) {
@@ -42,44 +42,40 @@
 
       services: [
         {
-          id: "cut-fade",
-          name: "Corte Fade + Perfilado",
-          price: 18,
+          id: "cut-basico",
+          level: "Nivel 1 · Esencial",
+          name: "Corte Básico",
+          price: 12,
+          duration: 25,
+          badge: "Rápido y práctico",
+          desc: "Corte limpio a máquina o tijera tradicional en un solo nivel. Ideal para mantenimiento rápido del día a día."
+        },
+        {
+          id: "cut-normal",
+          level: "Nivel 2 · Clásico",
+          name: "Corte Normal",
+          price: 16,
           duration: 35,
           badge: "Más pedido 🔥",
-          desc: "Degradado de precisión, navaja en contornos y peinado con cera mate."
+          desc: "Corte clásico o degradado suave, perfilado con navaja en cuello y patillas, limpieza de contornos y peinado."
         },
         {
-          id: "cut-barba",
-          name: "Ritual Corte + Barba VIP",
-          price: 28,
-          duration: 55,
-          badge: "Top Ventas 👑",
-          desc: "Corte completo, diseño de barba, toalla caliente aromática y bálsamo hidratante."
+          id: "cut-intermedio",
+          level: "Nivel 3 · Detallado",
+          name: "Corte Intermedio",
+          price: 22,
+          duration: 45,
+          badge: "Fade + Detalle ⚡",
+          desc: "Degradado de precisión (Low / Mid / High Fade), perfilado de cejas o barba exprés, lavado rápido y fijador mate."
         },
         {
-          id: "barba-pro",
-          name: "Barba Ritual Toalla Caliente",
-          price: 14,
-          duration: 25,
-          badge: "Express",
-          desc: "Perfilado con navaja, vapor/toalla caliente, aceite esencial y loción calmante."
-        },
-        {
-          id: "combo-duo",
-          name: "Combo Padre & Hijo",
-          price: 30,
-          duration: 60,
-          badge: "Ahorra 15%",
-          desc: "Dos cortes completos con estilo a elección y bebida de cortesía."
-        },
-        {
-          id: "facial-black",
-          name: "Corte + Limpieza Facial Black",
+          id: "cut-profesional",
+          level: "Nivel 4 · Experiencia VIP",
+          name: "Corte Profesional",
           price: 32,
           duration: 60,
-          badge: "Premium",
-          desc: "Corte fade + mascarilla carbón activado, exfoliación e hidratación fría."
+          badge: "Top VIP 👑",
+          desc: "Asesoría según tipo de rostro, corte de autor, diseño completo de barba con toalla caliente, mascarilla/exfoliación y styling profesional."
         }
       ],
 
@@ -98,6 +94,9 @@
 
       slots: ["09:30", "10:30", "11:30", "12:30", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"],
 
+      // Sesión activa del cliente (teléfono registrado o null)
+      activeClientPhone: null,
+
       // Citas del día y siguientes
       bookings: [
         {
@@ -105,28 +104,30 @@
           client: "Sebastián Mora",
           phone: "3005551122",
           barberId: "b-leo",
-          serviceId: "cut-barba",
-          serviceName: "Ritual Corte + Barba VIP",
+          serviceId: "cut-profesional",
+          serviceName: "Corte Profesional",
           extras: ["Perfilado de cejas con navaja"],
-          total: 32,
-          duration: 55,
+          total: 36,
+          duration: 60,
           date: isoDate(0),
           time: "10:30",
+          frequency: "Cada 21 días",
           paymentMethod: "Transferencia",
-          status: "Completada" // Pendiente | Confirmada | En silla | Completada
+          status: "Completada" // Pendiente | Confirmada | En silla | Completada | Cancelada
         },
         {
           code: "BC-402",
           client: "Julián Ospina",
           phone: "3112223344",
           barberId: "b-mateo",
-          serviceId: "cut-fade",
-          serviceName: "Corte Fade + Perfilado",
+          serviceId: "cut-intermedio",
+          serviceName: "Corte Intermedio",
           extras: ["Cera Matte Profesional (para llevar)"],
-          total: 30,
-          duration: 35,
+          total: 34,
+          duration: 45,
           date: isoDate(0),
           time: "11:30",
+          frequency: "Única",
           paymentMethod: "Efectivo",
           status: "Completada"
         },
@@ -135,13 +136,14 @@
           client: "David Salgado",
           phone: "3108841199",
           barberId: "b-santi",
-          serviceId: "facial-black",
-          serviceName: "Corte + Limpieza Facial Black",
+          serviceId: "cut-normal",
+          serviceName: "Corte Normal",
           extras: ["Perfilado de cejas con navaja"],
-          total: 36,
-          duration: 60,
+          total: 20,
+          duration: 35,
           date: isoDate(0),
           time: "12:30",
+          frequency: "Cada 15 días",
           paymentMethod: "Tarjeta",
           status: "Completada"
         },
@@ -150,13 +152,14 @@
           client: "Daniel Herrera",
           phone: "3158897766",
           barberId: "b-leo",
-          serviceId: "cut-fade",
-          serviceName: "Corte Fade + Perfilado",
+          serviceId: "cut-normal",
+          serviceName: "Corte Normal",
           extras: [],
-          total: 18,
+          total: 16,
           duration: 35,
           date: isoDate(0),
           time: "15:00",
+          frequency: "Única",
           status: "En silla"
         },
         {
@@ -164,13 +167,14 @@
           client: "Andrés Felipe",
           phone: "3209901122",
           barberId: "b-santi",
-          serviceId: "cut-barba",
-          serviceName: "Ritual Corte + Barba VIP",
+          serviceId: "cut-intermedio",
+          serviceName: "Corte Intermedio",
           extras: ["Lavado capilar mentolado"],
-          total: 33,
-          duration: 55,
+          total: 27,
+          duration: 45,
           date: isoDate(0),
           time: "16:00",
+          frequency: "Cada 21 días",
           status: "Pendiente"
         },
         {
@@ -178,54 +182,71 @@
           client: "Camilo Duque",
           phone: "3014456677",
           barberId: "b-mateo",
-          serviceId: "barba-pro",
-          serviceName: "Barba Ritual Toalla Caliente",
+          serviceId: "cut-basico",
+          serviceName: "Corte Básico",
           extras: [],
-          total: 14,
+          total: 12,
           duration: 25,
-          date: isoDate(0),
+          date: isoDate(1),
           time: "17:00",
+          frequency: "Única",
           status: "Confirmada"
         }
       ],
 
-      // CRM Clientes VIP + Días sin visitar (para rescate automático 21+ días)
+      // CRM Clientes registrados + Días sin visitar (para rescate automático 21+ días)
       clients: [
         {
           phone: "3005551122",
           name: "Sebastián Mora",
+          email: "sebastian@correo.com",
+          registeredAt: isoDate(-45),
+          preferredCut: "Corte Profesional",
+          notes: "Fade medio con navaja y barba perfilada.",
           stamps: 4, // de 6 para corte gratis
           visits: 10,
           daysAgo: 0,
           favoriteBarber: "Leo Vargas",
-          lastCut: "Ritual Corte + Barba VIP"
+          lastCut: "Corte Profesional"
         },
         {
           phone: "3147778899",
           name: "Alejandro Ruiz",
+          email: "alejo@correo.com",
+          registeredAt: isoDate(-60),
+          preferredCut: "Corte Intermedio",
+          notes: "Degradado bajo con tijera arriba.",
           stamps: 5,
           visits: 11,
           daysAgo: 26,
           favoriteBarber: "Leo Vargas",
-          lastCut: "Corte Fade + Perfilado"
+          lastCut: "Corte Intermedio"
         },
         {
           phone: "3186654433",
           name: "Nicolás Gómez",
+          email: "",
+          registeredAt: isoDate(-35),
+          preferredCut: "Corte Normal",
+          notes: "Corte clásico limpio.",
           stamps: 3,
           visits: 7,
           daysAgo: 23,
           favoriteBarber: "Mateo Cruz",
-          lastCut: "Ritual Corte + Barba VIP"
+          lastCut: "Corte Normal"
         },
         {
           phone: "3029987766",
           name: "Esteban Ríos",
+          email: "",
+          registeredAt: isoDate(-40),
+          preferredCut: "Corte Básico",
+          notes: "Rápido a máquina #2 lados.",
           stamps: 2,
           visits: 4,
           daysAgo: 31,
           favoriteBarber: "Santi Reyes",
-          lastCut: "Corte + Limpieza Facial Black"
+          lastCut: "Corte Básico"
         }
       ],
 
@@ -235,9 +256,9 @@
           id: "VTA-901",
           time: "11:15",
           client: "Cliente Walk-in",
-          concept: "Corte Fade + Perfilado",
+          concept: "Corte Normal",
           barberId: "b-leo",
-          amount: 18,
+          amount: 16,
           paymentMethod: "Efectivo",
           category: "Servicio",
           date: isoDate(0)
@@ -444,6 +465,48 @@
     return state.barbers.find((b) => b.id === id) || state.barbers[0];
   }
 
+  function getActiveClient() {
+    if (!state.activeClientPhone) return null;
+    const clean = String(state.activeClientPhone).replace(/[^\d]/g, "");
+    return state.clients.find((c) => String(c.phone).replace(/[^\d]/g, "") === clean) || null;
+  }
+
+  function registerOrLoginClient({ name, phone, email, preferredCut, favoriteBarber, notes }) {
+    const clean = String(phone || "").replace(/[^\d]/g, "");
+    if (clean.length < 6) return null;
+    let cli = state.clients.find((c) => String(c.phone).replace(/[^\d]/g, "") === clean);
+    if (!cli) {
+      cli = {
+        phone: clean,
+        name: (name || "Cliente Nuevo").trim(),
+        email: (email || "").trim(),
+        registeredAt: isoDate(0),
+        preferredCut: preferredCut || "Corte Normal",
+        notes: (notes || "").trim(),
+        stamps: 0,
+        visits: 0,
+        daysAgo: 0,
+        favoriteBarber: favoriteBarber || state.barbers[0].name,
+        lastCut: preferredCut || "Sin visitas aún"
+      };
+      state.clients.unshift(cli);
+    } else {
+      if (name && name.trim()) cli.name = name.trim();
+      if (email && email.trim()) cli.email = email.trim();
+      if (preferredCut) cli.preferredCut = preferredCut;
+      if (favoriteBarber) cli.favoriteBarber = favoriteBarber;
+      if (notes != null && notes.trim()) cli.notes = notes.trim();
+    }
+    state.activeClientPhone = clean;
+    save();
+    return cli;
+  }
+
+  function logoutClient() {
+    state.activeClientPhone = null;
+    save();
+  }
+
   function addStampToClient(name, phone, barberName, serviceName) {
     const cleanPhone = (phone || "").replace(/[^\d]/g, "") || "000";
     let cli = state.clients.find((c) => c.phone.replace(/[^\d]/g, "") === cleanPhone || c.name.toLowerCase() === name.toLowerCase());
@@ -498,6 +561,9 @@
     copy,
     openWA,
     getBarber,
+    getActiveClient,
+    registerOrLoginClient,
+    logoutClient,
     addStampToClient,
     getNextFreeSlot,
     getEstimatedWaitMins
