@@ -5,7 +5,8 @@
   const B = window.BarberStore;
 
   const CLIENT_TABS = [
-    { id: "reservar", label: "💈 Reservar & Fila en Vivo" },
+    { id: "reservar", label: "💈 Programar Corte" },
+    { id: "cuenta", label: "👤 Mi Cuenta & Registro" },
     { id: "vip", label: "👑 Mi Tarjeta VIP (6=1)" },
     { id: "opinar", label: "⭐ Calificar mi Corte" }
   ];
