@@ -6,6 +6,7 @@
   const esc = B.esc;
 
   let barberFilter = "all";
+  let dateScope = "all"; // "all" | "today"
   let chartPeriod = "week"; // "week" | "month"
 
   function getTodaySalesLedger(state) {
@@ -97,7 +98,11 @@
     const inactiveClients = state.clients.filter((c) => c.daysAgo >= 21).length;
     const redReviews = state.reviews.filter((r) => r.rating <= 3 && !r.handled).length;
 
-    const filteredBookings = state.bookings.filter((bk) => barberFilter === "all" || bk.barberId === barberFilter);
+    const filteredBookings = state.bookings.filter((bk) => {
+      const okBarber = barberFilter === "all" || bk.barberId === barberFilter;
+      const okDate = dateScope === "all" || bk.date === today;
+      return okBarber && okDate && bk.status !== "Cancelada";
+    });
 
     root.innerHTML = `
       <!-- KPIs Financieros en Vivo -->
@@ -129,13 +134,19 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <div class="card-title">📅 Agenda en Vivo & Cobro en 1 Clic</div>
-              <div class="card-sub">Al cobrar, suma automático a caja, liquida comisión del barbero y agrega 1 sello VIP al cliente.</div>
+              <div class="card-title">📅 Agenda Programada & Cobro en 1 Clic</div>
+              <div class="card-sub">Incluye reservas de hoy y cualquier día futuro programado por clientes.</div>
             </div>
-            <select id="ownerBarberFilter" style="padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px">
-              <option value="all" ${barberFilter === "all" ? "selected" : ""}>Todos los barberos</option>
-              ${state.barbers.map((br) => `<option value="${br.id}" ${barberFilter === br.id ? "selected" : ""}>${esc(br.name)}</option>`).join("")}
-            </select>
+            <div class="btn-row">
+              <select id="ownerDateScope" style="padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px">
+                <option value="all" ${dateScope === "all" ? "selected" : ""}>Todas las fechas</option>
+                <option value="today" ${dateScope === "today" ? "selected" : ""}>Solo hoy</option>
+              </select>
+              <select id="ownerBarberFilter" style="padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px">
+                <option value="all" ${barberFilter === "all" ? "selected" : ""}>Todos los barberos</option>
+                ${state.barbers.map((br) => `<option value="${br.id}" ${barberFilter === br.id ? "selected" : ""}>${esc(br.name)}</option>`).join("")}
+              </select>
+            </div>
           </div>
 
           <div class="list-stack">
@@ -156,9 +167,9 @@
                   <div class="row-card ${bk.status === "En silla" ? "border-gold" : bk.status === "Completada" ? "border-emerald" : ""}">
                     <div class="row-between">
                       <div>
-                        <strong>${esc(bk.time)} · ${esc(bk.client)}</strong>
+                        <strong>${esc(bk.date === today ? "Hoy" : bk.date)} · ${esc(bk.time)} — ${esc(bk.client)}</strong>
                         <span class="small muted"> (${esc(bk.code)})</span>
-                        <div class="small muted">✂️ ${esc(br.name)} · ${esc(bk.serviceName)}${bk.extras.length ? " + " + esc(bk.extras.join(", ")) : ""}</div>
+                        <div class="small muted">✂️ ${esc(br.name)} · <strong>${esc(bk.serviceName)}</strong>${bk.extras.length ? " + " + esc(bk.extras.join(", ")) : ""}${bk.frequency && bk.frequency !== "Única" ? " · 🔁 " + esc(bk.frequency) : ""}</div>
                       </div>
                       <div class="btn-row">
                         <strong class="gold-text" style="font-size:16px">${B.money(bk.total)}</strong>
@@ -244,6 +255,11 @@
         </div>
       </div>
     `;
+
+    root.querySelector("#ownerDateScope").addEventListener("change", (e) => {
+      dateScope = e.target.value;
+      window.renderOwnerView(root, activeTab, setTab);
+    });
 
     root.querySelector("#ownerBarberFilter").addEventListener("change", (e) => {
       barberFilter = e.target.value;
@@ -435,9 +451,10 @@
             <label class="field full">
               <span>Servicio o producto vendido</span>
               <select id="posPreset">
-                <option value="Corte Fade + Perfilado|18|Servicio">Corte Fade + Perfilado — ${B.money(18)}</option>
-                <option value="Ritual Corte + Barba VIP|28|Servicio">Ritual Corte + Barba VIP — ${B.money(28)}</option>
-                <option value="Barba Ritual Toalla Caliente|14|Servicio">Barba Ritual Toalla Caliente — ${B.money(14)}</option>
+                <option value="Corte Básico|12|Servicio">Corte Básico — ${B.money(12)}</option>
+                <option value="Corte Normal|16|Servicio" selected>Corte Normal — ${B.money(16)}</option>
+                <option value="Corte Intermedio|22|Servicio">Corte Intermedio — ${B.money(22)}</option>
+                <option value="Corte Profesional|32|Servicio">Corte Profesional — ${B.money(32)}</option>
                 <option value="Cera Matte Profesional (producto)|12|Producto">Cera Matte Profesional — ${B.money(12)}</option>
                 <option value="Aceite Premium para Barba|15|Producto">Aceite Premium para Barba — ${B.money(15)}</option>
               </select>
@@ -462,7 +479,7 @@
             </label>
             <label class="field">
               <span>Monto (${esc(B.getCurrency().code)})</span>
-              <input id="posAmount" type="number" min="1" step="any" value="${B.fromBase(18)}" />
+              <input id="posAmount" type="number" min="1" step="any" value="${B.fromBase(16)}" />
             </label>
           </div>
           <button class="btn btn-gold full-width" style="margin-top:12px" id="btnRegisterQuickSale">
@@ -740,6 +757,44 @@
                 </div>`;
             })
             .join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">👥 Base de Clientes Registrados (${state.clients.length})</div>
+            <div class="card-sub">Cada cliente que se registra desde la app aparece aquí automáticamente con su corte preferido.</div>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="sales-table">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>WhatsApp</th>
+                <th>Nivel Preferido</th>
+                <th>Barbero</th>
+                <th>Sellos VIP</th>
+                <th>Registro</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.clients
+                .map(
+                  (c) => `
+                <tr>
+                  <td><strong>${esc(c.name)}</strong></td>
+                  <td class="muted">${esc(c.phone)}</td>
+                  <td><span class="badge badge-gold">${esc(c.preferredCut || c.lastCut)}</span></td>
+                  <td class="muted">${esc(c.favoriteBarber)}</td>
+                  <td><strong class="emerald-text">${c.stamps}/6</strong></td>
+                  <td class="muted">${esc(c.registeredAt || "Activo")}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
