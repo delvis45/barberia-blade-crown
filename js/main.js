@@ -1,0 +1,165 @@
+/* =========================================================
+   CONTROLADOR PRINCIPAL — BLADE & CROWN BARBER CLUB
+   ========================================================= */
+(function () {
+  const B = window.BarberStore;
+
+  const CLIENT_TABS = [
+    { id: "reservar", label: "💈 Reservar & Fila en Vivo" },
+    { id: "vip", label: "👑 Mi Tarjeta VIP (6=1)" },
+    { id: "opinar", label: "⭐ Calificar mi Corte" }
+  ];
+
+  const OWNER_TABS = [
+    { id: "dashboard", label: "📊 Dashboard Ventas" },
+    { id: "agenda", label: "📅 Agenda & Caja Hoy" },
+    { id: "barberos", label: "💰 Liquidación Barberos" },
+    { id: "rescate", label: "🎯 Rescate Clientes (21+d)" },
+    { id: "escudo", label: "🛡️ Escudo Reputación" }
+  ];
+
+  let mode = "client"; // "client" | "owner"
+  let activeTab = "reservar";
+
+  function populateCurrencySelects() {
+    const hdrSel = document.getElementById("hdrCurrencySelect");
+    const modalSel = document.getElementById("setCurrencyCode");
+    if (hdrSel && !hdrSel.options.length) {
+      hdrSel.innerHTML = B.CURRENCIES.map(
+        (c) => `<option value="${c.code}">${c.flag} ${c.code}</option>`
+      ).join("");
+    }
+    if (modalSel && !modalSel.options.length) {
+      modalSel.innerHTML = B.CURRENCIES.map(
+        (c) => `<option value="${c.code}">${c.flag} ${c.name}</option>`
+      ).join("");
+    }
+  }
+
+  function render() {
+    const state = B.get();
+    populateCurrencySelects();
+    document.body.setAttribute("data-mode", mode);
+    document.title = `${state.shop.name} · Web App Interactiva`;
+
+    const hdrSel = document.getElementById("hdrCurrencySelect");
+    if (hdrSel) hdrSel.value = state.shop.currencyCode || "USD";
+
+    document.getElementById("hdrShopName").textContent = state.shop.name;
+    document.getElementById("hdrShopMeta").textContent = `${state.shop.tagline} · ${state.shop.hours}`;
+
+    document.getElementById("btnModeClient").classList.toggle("active", mode === "client");
+    document.getElementById("btnModeOwner").classList.toggle("active", mode === "owner");
+
+    // Alert badge on Owner button
+    const alerts =
+      state.reviews.filter((r) => r.rating <= 3 && !r.handled).length +
+      state.bookings.filter((bk) => bk.status === "Pendiente").length;
+    const badge = document.getElementById("ownerAlertBadge");
+    if (alerts > 0) {
+      badge.hidden = false;
+      badge.textContent = alerts;
+    } else {
+      badge.hidden = true;
+    }
+
+    // Subnav tabs
+    const tabs = mode === "client" ? CLIENT_TABS : OWNER_TABS;
+    if (!tabs.some((t) => t.id === activeTab)) activeTab = tabs[0].id;
+
+    const nav = document.getElementById("subnavBar");
+    nav.innerHTML = tabs
+      .map(
+        (t) => `<button class="tab-pill ${t.id === activeTab ? "active" : ""}" data-tab-id="${t.id}">${t.label}</button>`
+      )
+      .join("");
+    nav.querySelectorAll(".tab-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tabId;
+        render();
+      });
+    });
+
+    const root = document.getElementById("mainRoot");
+    if (mode === "client") {
+      window.renderClientView(root, activeTab, setTab);
+    } else {
+      window.renderOwnerView(root, activeTab, setTab);
+    }
+  }
+
+  function setTab(tabId) {
+    activeTab = tabId;
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setMode(newMode) {
+    mode = newMode;
+    activeTab = newMode === "client" ? "reservar" : "dashboard";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Mode buttons
+  document.querySelectorAll("[data-mode-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => setMode(btn.dataset.modeBtn));
+  });
+
+  // Header instant currency switcher
+  document.getElementById("hdrCurrencySelect").addEventListener("change", (e) => {
+    const code = e.target.value;
+    const cur = B.CURRENCIES.find((c) => c.code === code) || B.CURRENCIES[0];
+    const s = B.get().shop;
+    s.currencyCode = cur.code;
+    s.currency = cur.symbol;
+    B.save();
+    B.toast(`Moneda cambiada a ${cur.flag} ${cur.name} 💱`);
+  });
+
+  // Settings Modal (White-Label Demo Switcher)
+  const modal = document.getElementById("settingsModal");
+  function openSettings() {
+    populateCurrencySelects();
+    const s = B.get().shop;
+    document.getElementById("setShopName").value = s.name;
+    document.getElementById("setWhatsapp").value = s.whatsapp;
+    document.getElementById("setCurrencyCode").value = s.currencyCode || "USD";
+    document.getElementById("setCommission").value = s.commissionPct;
+    document.getElementById("setHours").value = s.hours;
+    document.getElementById("setAddress").value = s.address;
+    modal.hidden = false;
+  }
+  function closeSettings() {
+    modal.hidden = true;
+  }
+
+  document.getElementById("btnOpenSettings").addEventListener("click", openSettings);
+  document.getElementById("btnCloseSettings").addEventListener("click", closeSettings);
+  document.getElementById("btnCancelSettings").addEventListener("click", closeSettings);
+  document.getElementById("btnSaveSettings").addEventListener("click", () => {
+    const s = B.get().shop;
+    const code = document.getElementById("setCurrencyCode").value || "USD";
+    const cur = B.CURRENCIES.find((c) => c.code === code) || B.CURRENCIES[0];
+    s.name = document.getElementById("setShopName").value.trim() || s.name;
+    s.whatsapp = document.getElementById("setWhatsapp").value.trim() || s.whatsapp;
+    s.currencyCode = cur.code;
+    s.currency = cur.symbol;
+    s.commissionPct = Math.min(90, Math.max(10, Number(document.getElementById("setCommission").value) || 50));
+    s.hours = document.getElementById("setHours").value.trim() || s.hours;
+    s.address = document.getElementById("setAddress").value.trim() || s.address;
+    B.save();
+    closeSettings();
+    B.toast(`Barbería actualizada (${cur.flag} ${cur.code}) ✨`);
+  });
+
+  document.getElementById("btnResetDemo").addEventListener("click", () => {
+    if (window.confirm("¿Restaurar todos los datos de demostración de la barbería?")) {
+      B.reset();
+      closeSettings();
+    }
+  });
+
+  B.subscribe(() => render());
+  render();
+})();
