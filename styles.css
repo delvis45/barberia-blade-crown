@@ -1060,6 +1060,59 @@ body {
   overflow-x: auto;
 }
 
+/* Client Session Banner & Quick Day Pills */
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12), rgba(23, 28, 36, 0.95));
+  border: 1px solid var(--border-gold);
+  margin-bottom: 16px;
+}
+
+.day-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.day-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+
+.day-pill:hover {
+  border-color: var(--border-gold);
+  color: var(--text);
+}
+
+.day-pill.active {
+  background: var(--gold);
+  color: #0b0d10;
+  border-color: var(--gold);
+}
+
+.level-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
 @keyframes popUp {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
