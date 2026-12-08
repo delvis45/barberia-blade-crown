@@ -1,0 +1,17 @@
+{
+  "name": "Blade & Crown · Barber Club",
+  "short_name": "Blade & Crown",
+  "description": "Web App Interactiva de Reservas, Fila en Vivo, Club VIP y Panel de Gestión para Barbería Premium.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230b0d10'/%3E%3Crect x='8' y='8' width='112' height='112' rx='22' fill='none' stroke='%23d4af37' stroke-width='4'/%3E%3Ctext x='64' y='82' font-size='56' text-anchor='middle' fill='%23d4af37'%3E💈%3C/text%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
