@@ -1,24 +1,27 @@
 /* =========================================================
-   VISTA CLIENTE — EXPERIENCIA MÓVIL TOP PARA BARBERÍA
+   VISTA CLIENTE — REGISTRO, SESIÓN Y PROGRAMACIÓN DE CORTES
    ========================================================= */
 (function () {
   const B = window.BarberStore;
   const esc = B.esc;
 
   const draft = {
-    serviceId: "cut-barba",
+    serviceId: "cut-normal",
     extras: [],
     barberId: "b-leo",
     date: B.isoDate(0),
     time: "",
+    frequency: "Única",
     clientName: "",
-    clientPhone: ""
+    clientPhone: "",
+    clientNotes: ""
   };
 
   let lastPass = null;
   let vipSearch = "3005551122";
   let clientRating = 0;
   let lastReviewFeedback = null;
+  let reschedulingCode = null;
 
   function calcDraft(state) {
     const srv = state.services.find((s) => s.id === draft.serviceId) || state.services[0];
@@ -29,8 +32,85 @@
     return { srv, exList, exTotal, total, duration };
   }
 
+  function formatDayShort(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    return `${days[dt.getDay()]} ${d} ${months[dt.getMonth()]}`;
+  }
+
+  function nextSaturdayOffset() {
+    const dow = new Date().getDay();
+    const diff = (6 - dow + 7) % 7;
+    return diff === 0 ? 7 : diff;
+  }
+
+  function syncDraftWithActiveClient(activeClient, state) {
+    if (!activeClient) return;
+    if (!draft.clientName) draft.clientName = activeClient.name;
+    if (!draft.clientPhone) draft.clientPhone = activeClient.phone;
+    if (!draft.clientNotes && activeClient.notes) draft.clientNotes = activeClient.notes;
+    const prefSrv = state.services.find((s) => s.name === activeClient.preferredCut);
+    if (prefSrv && !draft._userPickedService) draft.serviceId = prefSrv.id;
+  }
+
+  function renderSessionBar(state, setTab) {
+    const cli = B.getActiveClient();
+    if (!cli) {
+      return `
+        <div class="session-bar">
+          <div>
+            <strong class="gold-text">👤 Sección de Clientes Abierta 24/7</strong>
+            <div class="small muted">Regístrate cualquier día o inicia sesión con tu WhatsApp para guardar tu corte ideal y manejar tu programación.</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-gold btn-sm" id="btnBarGoAccount">👤 Registrarme / Iniciar sesión</button>
+          </div>
+        </div>
+      `;
+    }
+    const clean = String(cli.phone).replace(/[^\d]/g, "");
+    const myUpcoming = state.bookings.filter(
+      (bk) => String(bk.phone).replace(/[^\d]/g, "") === clean && bk.status !== "Completada" && bk.status !== "Cancelada"
+    ).length;
+
+    return `
+      <div class="session-bar">
+        <div>
+          <span class="badge badge-emerald">● Sesión activa</span>
+          <strong style="margin-left:8px">Hola, ${esc(cli.name)}</strong>
+          <span class="small muted"> · Preferido: ${esc(cli.preferredCut || "Corte Normal")} · ${cli.stamps}/6 sellos VIP · ${myUpcoming} cita(s) programada(s)</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-outline btn-sm" id="btnBarGoAccount">📅 Mi cuenta y citas</button>
+          <button class="btn btn-ghost btn-sm danger-text" id="btnBarLogout">Salir</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindSessionBar(root, setTab) {
+    const goBtn = root.querySelector("#btnBarGoAccount");
+    if (goBtn) goBtn.addEventListener("click", () => setTab("cuenta"));
+    const outBtn = root.querySelector("#btnBarLogout");
+    if (outBtn) {
+      outBtn.addEventListener("click", () => {
+        draft.clientName = "";
+        draft.clientPhone = "";
+        draft.clientNotes = "";
+        draft._userPickedService = false;
+        B.logoutClient();
+        B.toast("Sesión de cliente cerrada 👋");
+      });
+    }
+  }
+
   window.renderClientView = function (root, activeTab, setTab) {
     const state = B.get();
+    const activeClient = B.getActiveClient();
+    syncDraftWithActiveClient(activeClient, state);
+
     const avgRating =
       state.reviews.length > 0
         ? (state.reviews.reduce((a, r) => a + r.rating, 0) / state.reviews.length).toFixed(1)
@@ -44,10 +124,10 @@
       const c = calcDraft(state);
       dock.innerHTML = `
         <div>
-          <div class="small muted">${esc(c.srv.name)}</div>
+          <div class="small muted">${esc(c.srv.name)} · ${formatDayShort(draft.date)}</div>
           <strong class="gold-text" style="font-size:16px">${B.money(c.total)} · ${c.duration} min</strong>
         </div>
-        <button class="btn btn-gold btn-sm" id="dockReserveBtn">Reservar ahora →</button>
+        <button class="btn btn-gold btn-sm" id="dockReserveBtn">Programar cita →</button>
       `;
       dock.querySelector("#dockReserveBtn").addEventListener("click", () => {
         setTab("reservar");
@@ -56,30 +136,45 @@
       });
     }
 
+    if (activeTab === "cuenta") {
+      renderAccountTab(root, state, setTab);
+      return;
+    }
+
     if (activeTab === "vip") {
-      renderVipTab(root, state);
+      renderVipTab(root, state, setTab);
       return;
     }
 
     if (activeTab === "opinar") {
-      renderReviewTab(root, state);
+      renderReviewTab(root, state, setTab);
       return;
     }
 
-    // TAB PRINCIPAL: RESERVAR + FILA EN VIVO
+    // TAB PRINCIPAL: PROGRAMAR CORTE SEGÚN NECESIDAD + CUALQUIER DÍA
     const calc = calcDraft(state);
     const takenSlots = state.bookings
-      .filter((bk) => bk.date === draft.date && bk.barberId === draft.barberId)
+      .filter((bk) => bk.date === draft.date && bk.barberId === draft.barberId && bk.status !== "Cancelada")
       .map((bk) => bk.time);
 
+    const quickDays = [
+      { label: "Hoy", date: B.isoDate(0) },
+      { label: "Mañana", date: B.isoDate(1) },
+      { label: formatDayShort(B.isoDate(2)), date: B.isoDate(2) },
+      { label: formatDayShort(B.isoDate(3)), date: B.isoDate(3) },
+      { label: "Sábado (" + formatDayShort(B.isoDate(nextSaturdayOffset())) + ")", date: B.isoDate(nextSaturdayOffset()) }
+    ];
+
     root.innerHTML = `
+      ${renderSessionBar(state, setTab)}
+
       <!-- Hero Live Status -->
       <section class="hero-card">
         <div class="hero-top">
           <div>
-            <span class="badge badge-emerald">● Abierto ahora · Sin descargas</span>
-            <h1 class="hero-title">Reserva tu corte en 20 segundos</h1>
-            <p class="hero-sub">Elige tu servicio, tu barbero favorito y tu hora exacta. Sin esperar en chat ni filas eternas.</p>
+            <span class="badge badge-emerald">● Abierto ahora · Reserva cualquier día</span>
+            <h1 class="hero-title">Programa tu corte según tu necesidad</h1>
+            <p class="hero-sub">Elige entre Corte Básico, Normal, Intermedio o Profesional, escoge cualquier día del calendario y guarda tu programación en tu cuenta.</p>
           </div>
           <div style="text-align:right">
             <span class="badge badge-gold">★ ${avgRating} · Club VIP Activo</span>
@@ -109,9 +204,9 @@
         <section class="ticket-pass" style="margin-bottom:18px">
           <div class="row-between">
             <div>
-              <span class="badge badge-emerald">✓ CITA RESERVADA AL INSTANTE</span>
+              <span class="badge badge-emerald">✓ PROGRAMACIÓN GUARDADA EN TU CUENTA</span>
               <h2 style="margin-top:8px;font-size:21px">Pase Digital · ${esc(lastPass.code)}</h2>
-              <div class="muted">${esc(lastPass.client)} · ${esc(lastPass.date)} a las <strong class="gold-text">${esc(lastPass.time)}</strong></div>
+              <div class="muted">${esc(lastPass.client)} · <strong>${formatDayShort(lastPass.date)} (${esc(lastPass.date)})</strong> a las <strong class="gold-text">${esc(lastPass.time)}</strong></div>
             </div>
             <div style="text-align:right">
               <div class="small muted">Total transparente</div>
@@ -120,13 +215,14 @@
           </div>
           <div class="ticket-cut"></div>
           <div class="row-between small">
-            <div>💈 Servicio: <strong>${esc(lastPass.serviceName)}</strong>${lastPass.extras.length ? ` + ${esc(lastPass.extras.join(", "))}` : ""}</div>
-            <div>✂️ Barbero: <strong>${esc(lastPass.barberName)}</strong> · ⏱️ ${lastPass.duration} min</div>
+            <div>💈 Nivel elegido: <strong>${esc(lastPass.serviceName)}</strong>${lastPass.extras.length ? ` + ${esc(lastPass.extras.join(", "))}` : ""}</div>
+            <div>✂️ Barbero: <strong>${esc(lastPass.barberName)}</strong> · 🔁 ${esc(lastPass.frequency || "Única")}</div>
           </div>
           <div class="btn-row" style="margin-top:14px">
             <button class="btn btn-gold btn-sm" id="btnPassWa">💬 Enviar mi pase por WhatsApp</button>
             <button class="btn btn-outline btn-sm" id="btnPassCopy">📋 Copiar resumen</button>
-            <button class="btn btn-ghost btn-sm" id="btnHidePass">Reservar otra cita</button>
+            <button class="btn btn-outline btn-sm" id="btnPassMyAgenda">📅 Ver en Mi Cuenta</button>
+            <button class="btn btn-ghost btn-sm" id="btnHidePass">Ocultar pase</button>
           </div>
         </section>`
           : ""
@@ -134,12 +230,12 @@
 
       <div class="split-booking">
         <div>
-          <!-- PASO 1: SERVICIOS -->
+          <!-- PASO 1: 4 NIVELES DE CORTE SEGÚN NECESIDAD -->
           <div class="card">
             <div class="card-head">
               <div>
-                <div class="card-title">1. Elige tu servicio</div>
-                <div class="card-sub">Precios claros y tiempo exacto en silla.</div>
+                <div class="card-title">1. Elige el tipo de corte según tu necesidad</div>
+                <div class="card-sub">Desde corte rápido del día a día hasta experiencia profesional completa.</div>
               </div>
               <span class="badge badge-gold">Paso 1 de 3</span>
             </div>
@@ -148,8 +244,9 @@
                 .map(
                   (s) => `
                 <button type="button" class="service-card ${s.id === draft.serviceId ? "selected" : ""}" data-srv="${s.id}">
+                  <div class="level-tag">${esc(s.level || "Servicio")}</div>
                   <div class="service-top">
-                    <strong>${esc(s.name)}</strong>
+                    <strong style="font-size:15px">${esc(s.name)}</strong>
                     <span class="service-price">${B.money(s.price)}</span>
                   </div>
                   <div class="small muted">${esc(s.desc)}</div>
@@ -163,7 +260,7 @@
             </div>
 
             <div class="divider"></div>
-            <div style="font-weight:800;font-size:13.5px;margin-bottom:8px">✨ Potencia tu corte (opcional en 1 toque):</div>
+            <div style="font-weight:800;font-size:13.5px;margin-bottom:8px">✨ Extras opcionales (1 toque):</div>
             <div class="extras-grid">
               ${state.extras
                 .map((ex) => {
@@ -181,12 +278,12 @@
             </div>
           </div>
 
-          <!-- PASO 2: BARBERO Y HORARIO -->
+          <!-- PASO 2: BARBERO Y PROGRAMACIÓN CUALQUIER DÍA -->
           <div class="card">
             <div class="card-head">
               <div>
-                <div class="card-title">2. Elige barbero, día y hora real</div>
-                <div class="card-sub">Los turnos ocupados se bloquean al instante para respetar tu tiempo.</div>
+                <div class="card-title">2. Programa el día, hora y barbero</div>
+                <div class="card-sub">Puedes agendar para hoy, esta semana o cualquier fecha futura del calendario.</div>
               </div>
               <span class="badge badge-gold">Paso 2 de 3</span>
             </div>
@@ -205,14 +302,34 @@
                 .join("")}
             </div>
 
+            <div class="small muted" style="margin-bottom:6px">Accesos rápidos de fecha:</div>
+            <div class="day-pills">
+              ${quickDays
+                .map(
+                  (qd) =>
+                    `<button type="button" class="day-pill ${draft.date === qd.date ? "active" : ""}" data-qdate="${qd.date}">${esc(qd.label)}</button>`
+                )
+                .join("")}
+            </div>
+
             <div class="form-grid" style="margin-bottom:12px">
-              <label class="field full">
-                <span>Fecha deseada</span>
+              <label class="field">
+                <span>📅 Cualquier día del calendario</span>
                 <input type="date" id="cliDate" value="${draft.date}" min="${B.isoDate(0)}" />
+              </label>
+              <label class="field">
+                <span>🔁 Frecuencia de programación</span>
+                <select id="cliFreq">
+                  ${["Única", "Cada 15 días", "Cada 21 días", "Mensual"]
+                    .map((f) => `<option value="${f}" ${draft.frequency === f ? "selected" : ""}>${f}</option>`)
+                    .join("")}
+                </select>
               </label>
             </div>
 
-            <div class="small muted" style="margin-bottom:8px">Horarios libres con <strong>${esc(B.getBarber(draft.barberId).name)}</strong>:</div>
+            <div class="small muted" style="margin-bottom:8px">
+              Horarios disponibles el <strong>${formatDayShort(draft.date)}</strong> con <strong>${esc(B.getBarber(draft.barberId).name)}</strong>:
+            </div>
             <div class="slot-grid">
               ${state.slots
                 .map((slot) => {
@@ -225,12 +342,12 @@
           </div>
         </div>
 
-        <!-- PASO 3: CONFIRMACIÓN -->
+        <!-- PASO 3: CONFIRMACIÓN Y AUTO-REGISTRO -->
         <div class="card card-gold" id="stepConfirmCard" style="position:sticky;top:80px">
           <div class="card-head">
             <div>
-              <div class="card-title">3. Confirma tu turno</div>
-              <div class="card-sub">Pagas en la barbería al finalizar.</div>
+              <div class="card-title">3. Confirma tu programación</div>
+              <div class="card-sub">${activeClient ? "Datos cargados de tu cuenta VIP." : "Al reservar quedas registrado automáticamente."}</div>
             </div>
             <span class="badge badge-gold">Paso 3 de 3</span>
           </div>
@@ -255,12 +372,12 @@
               <strong style="color:var(--text)">${esc(B.getBarber(draft.barberId).name)}</strong>
             </div>
             <div class="row-between small muted">
-              <span>📅 Fecha y hora</span>
-              <strong style="color:var(--text)">${draft.date} · ${draft.time ? draft.time : "Falta elegir hora"}</strong>
+              <span>📅 Día y hora</span>
+              <strong style="color:var(--text)">${formatDayShort(draft.date)} · ${draft.time ? draft.time : "Elige hora"}</strong>
             </div>
             <div class="row-between small muted">
-              <span>⏱️ Duración estimada</span>
-              <strong style="color:var(--text)">${calc.duration} min</strong>
+              <span>🔁 Programación</span>
+              <strong style="color:var(--text)">${esc(draft.frequency)} · ${calc.duration} min</strong>
             </div>
             <div class="divider" style="margin:6px 0"></div>
             <div class="row-between">
@@ -271,29 +388,35 @@
 
           <div class="form-grid" style="margin-top:14px">
             <label class="field full">
-              <span>Tu nombre</span>
+              <span>Tu nombre completo</span>
               <input id="cliName" type="text" placeholder="Ej. Mateo Ramírez" value="${esc(draft.clientName)}" />
             </label>
             <label class="field full">
-              <span>Tu WhatsApp (para recordatorio 2h antes y sellos VIP)</span>
+              <span>Tu WhatsApp (tu llave de acceso y recordatorios)</span>
               <input id="cliPhone" type="tel" placeholder="Ej. 3005551122" value="${esc(draft.clientPhone)}" />
+            </label>
+            <label class="field full">
+              <span>Indicaciones para tu corte (opcional)</span>
+              <input id="cliNotes" type="text" placeholder="Ej. Degradado medio, tijera arriba, sin tocar barba" value="${esc(draft.clientNotes)}" />
             </label>
           </div>
 
           <button class="btn btn-gold full-width" style="margin-top:14px;padding:13px" id="btnBookNow">
-            💈 Reservar mi turno gratis
+            💈 Confirmar programación
           </button>
           <p class="small muted" style="margin-top:10px;text-align:center">
-            🛡️ Compromiso claro: si no puedes asistir, avísanos 2h antes por WhatsApp sin ningún cobro.
+            Podrás ver, reprogramar o cancelar esta cita desde <strong>👤 Mi Cuenta & Registro</strong>.
           </p>
         </div>
       </div>
     `;
 
-    // Bindings
+    bindSessionBar(root, setTab);
+
     root.querySelectorAll("[data-srv]").forEach((btn) => {
       btn.addEventListener("click", () => {
         draft.serviceId = btn.dataset.srv;
+        draft._userPickedService = true;
         window.renderClientView(root, activeTab, setTab);
       });
     });
@@ -317,9 +440,24 @@
       });
     });
 
+    root.querySelectorAll("[data-qdate]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.date = btn.dataset.qdate;
+        draft.time = "";
+        window.renderClientView(root, activeTab, setTab);
+      });
+    });
+
     root.querySelector("#cliDate").addEventListener("change", (e) => {
-      draft.date = e.target.value;
-      draft.time = "";
+      if (e.target.value) {
+        draft.date = e.target.value;
+        draft.time = "";
+        window.renderClientView(root, activeTab, setTab);
+      }
+    });
+
+    root.querySelector("#cliFreq").addEventListener("change", (e) => {
+      draft.frequency = e.target.value;
       window.renderClientView(root, activeTab, setTab);
     });
 
@@ -332,16 +470,29 @@
 
     root.querySelector("#cliName").addEventListener("input", (e) => (draft.clientName = e.target.value));
     root.querySelector("#cliPhone").addEventListener("input", (e) => (draft.clientPhone = e.target.value));
+    root.querySelector("#cliNotes").addEventListener("input", (e) => (draft.clientNotes = e.target.value));
 
     root.querySelector("#btnBookNow").addEventListener("click", () => {
       if (!draft.time) return B.toast("Elige una hora libre en el paso 2 ⏰");
-      if (!draft.clientName.trim()) return B.toast("Escribe tu nombre para reservar.");
+      if (!draft.clientName.trim()) return B.toast("Escribe tu nombre para confirmar.");
+      const cleanPhone = draft.clientPhone.replace(/[^\d]/g, "");
+      if (cleanPhone.length < 6) return B.toast("Ingresa un número de WhatsApp válido (mín. 6 dígitos).");
+
       const barber = B.getBarber(draft.barberId);
+      // Registra o inicia sesión automáticamente al cliente
+      B.registerOrLoginClient({
+        name: draft.clientName.trim(),
+        phone: cleanPhone,
+        preferredCut: calc.srv.name,
+        favoriteBarber: barber.name,
+        notes: draft.clientNotes.trim()
+      });
+
       const code = "BC-" + Math.floor(410 + Math.random() * 580);
       const booking = {
         code,
         client: draft.clientName.trim(),
-        phone: draft.clientPhone.trim() || "3000000000",
+        phone: cleanPhone,
         barberId: barber.id,
         serviceId: calc.srv.id,
         serviceName: calc.srv.name,
@@ -350,6 +501,8 @@
         duration: calc.duration,
         date: draft.date,
         time: draft.time,
+        frequency: draft.frequency,
+        notes: draft.clientNotes.trim(),
         status: "Confirmada"
       };
       state.bookings.unshift(booking);
@@ -357,7 +510,7 @@
       draft.time = "";
       draft.extras = [];
       B.save();
-      B.toast(`¡Turno ${code} confirmado con ${barber.name}! 💈`);
+      B.toast(`¡Cita ${code} programada para el ${formatDayShort(booking.date)} y guardada en tu cuenta! 💈`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
@@ -366,13 +519,15 @@
         `💈 PASE DE CITA — ${state.shop.name}\n` +
         `• Código: ${lastPass.code}\n` +
         `• Cliente: ${lastPass.client}\n` +
-        `• Servicio: ${lastPass.serviceName}${lastPass.extras.length ? " + " + lastPass.extras.join(", ") : ""}\n` +
+        `• Corte elegido: ${lastPass.serviceName}${lastPass.extras.length ? " + " + lastPass.extras.join(", ") : ""}\n` +
         `• Barbero: ${lastPass.barberName}\n` +
-        `• Fecha/Hora: ${lastPass.date} a las ${lastPass.time}\n` +
+        `• Fecha/Hora: ${formatDayShort(lastPass.date)} (${lastPass.date}) a las ${lastPass.time}\n` +
+        `• Frecuencia: ${lastPass.frequency || "Única"}\n` +
         `• Total: ${B.money(lastPass.total)}\n` +
         `📍 ${state.shop.address}`;
       root.querySelector("#btnPassWa").addEventListener("click", () => B.openWA(passMsg));
       root.querySelector("#btnPassCopy").addEventListener("click", () => B.copy(passMsg, "Pase de cita copiado ✅"));
+      root.querySelector("#btnPassMyAgenda").addEventListener("click", () => setTab("cuenta"));
       root.querySelector("#btnHidePass").addEventListener("click", () => {
         lastPass = null;
         window.renderClientView(root, activeTab, setTab);
@@ -380,15 +535,333 @@
     }
   };
 
-  function renderVipTab(root, state) {
-    const clean = vipSearch.replace(/[^\d]/g, "");
-    const found =
-      state.clients.find((c) => c.phone.replace(/[^\d]/g, "").includes(clean) && clean.length >= 4) ||
-      state.clients[0];
-    const remaining = Math.max(0, 6 - found.stamps);
-    const refMsg = `¡Ey! Te recomiendo ${state.shop.name} 💈 Puedes reservar en 20 segundos sin hacer fila y si das mi código TRAE1AMIGO nos dan ${B.money(5)} de descuento a los dos.`;
+  /* ---------------------------------------------------------
+     TAB: SECCIÓN DE CLIENTES (REGISTRO + SESIÓN + PROGRAMACIÓN)
+     --------------------------------------------------------- */
+  function renderAccountTab(root, state, setTab) {
+    const cli = B.getActiveClient();
+
+    if (!cli) {
+      root.innerHTML = `
+        <div class="grid-2">
+          <!-- REGISTRO CLIENTE NUEVO CUALQUIER DÍA -->
+          <div class="card card-gold">
+            <div class="card-head">
+              <div>
+                <div class="card-title">📝 Registro de Cliente Nuevo</div>
+                <div class="card-sub">Regístrate cualquier día en 15 segundos para guardar tu estilo y programar tus citas.</div>
+              </div>
+              <span class="badge badge-gold">Gratis · VIP</span>
+            </div>
+
+            <div class="form-grid">
+              <label class="field full">
+                <span>Nombre y apellido *</span>
+                <input id="regName" type="text" placeholder="Ej. Juan Carlos Torres" />
+              </label>
+              <label class="field">
+                <span>WhatsApp / Celular *</span>
+                <input id="regPhone" type="tel" placeholder="Ej. 3001122334" />
+              </label>
+              <label class="field">
+                <span>Correo (opcional)</span>
+                <input id="regEmail" type="email" placeholder="Ej. juan@correo.com" />
+              </label>
+              <label class="field">
+                <span>¿Qué nivel de corte prefieres?</span>
+                <select id="regCut">
+                  ${state.services.map((s) => `<option value="${esc(s.name)}">${esc(s.name)} (${B.money(s.price)})</option>`).join("")}
+                </select>
+              </label>
+              <label class="field">
+                <span>Barbero favorito</span>
+                <select id="regBarber">
+                  ${state.barbers.map((b) => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("")}
+                </select>
+              </label>
+              <label class="field full">
+                <span>Notas de tu estilo (para recordarlo siempre)</span>
+                <textarea id="regNotes" rows="2" placeholder="Ej. Degradado medio con #1 a los lados, tijera arriba..."></textarea>
+              </label>
+            </div>
+
+            <button class="btn btn-gold full-width" style="margin-top:14px;padding:12px" id="btnRegisterNow">
+              ✅ Crear mi cuenta y programar cita
+            </button>
+          </div>
+
+          <!-- INICIO DE SESIÓN RÁPIDA -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">🔑 Ya estoy registrado (Iniciar sesión)</div>
+                <div class="card-sub">Ingresa solo tu WhatsApp para ver tus citas programadas, reprogramar o ver tus sellos VIP.</div>
+              </div>
+              <span class="badge badge-emerald">Sin contraseña</span>
+            </div>
+
+            <div class="form-grid">
+              <label class="field full">
+                <span>Tu número de WhatsApp registrado</span>
+                <input id="loginPhone" type="tel" placeholder="Ej. 3005551122" />
+              </label>
+            </div>
+            <button class="btn btn-emerald full-width" style="margin-top:12px;padding:12px" id="btnLoginNow">
+              Entrar a mi programación →
+            </button>
+
+            <div class="divider"></div>
+            <div class="small muted" style="margin-bottom:8px">Clientes registrados de ejemplo (haz clic para probar):</div>
+            <div class="btn-row">
+              ${state.clients
+                .slice(0, 4)
+                .map(
+                  (c) =>
+                    `<button type="button" class="day-pill quickLoginBtn" data-phone="${esc(c.phone)}">👤 ${esc(c.name)} (${esc(c.phone)})</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `;
+
+      root.querySelector("#btnRegisterNow").addEventListener("click", () => {
+        const name = root.querySelector("#regName").value.trim();
+        const phone = root.querySelector("#regPhone").value.replace(/[^\d]/g, "");
+        if (!name) return B.toast("Escribe tu nombre para registrarte.");
+        if (phone.length < 6) return B.toast("Ingresa un WhatsApp válido (mínimo 6 dígitos).");
+        const preferredCut = root.querySelector("#regCut").value;
+        const favoriteBarber = root.querySelector("#regBarber").value;
+        const email = root.querySelector("#regEmail").value.trim();
+        const notes = root.querySelector("#regNotes").value.trim();
+
+        const created = B.registerOrLoginClient({ name, phone, email, preferredCut, favoriteBarber, notes });
+        if (created) {
+          draft.clientName = created.name;
+          draft.clientPhone = created.phone;
+          draft.clientNotes = created.notes;
+          const srv = state.services.find((s) => s.name === created.preferredCut);
+          if (srv) draft.serviceId = srv.id;
+          B.toast(`🎉 ¡Bienvenido ${created.name}! Tu cuenta quedó registrada. Ya puedes programar tu corte.`);
+          setTab("reservar");
+        }
+      });
+
+      const doLogin = (rawPhone) => {
+        const clean = String(rawPhone || "").replace(/[^\d]/g, "");
+        const found = state.clients.find((c) => String(c.phone).replace(/[^\d]/g, "") === clean);
+        if (!found) {
+          return B.toast("No encontramos ese número. Regístrate en 15 segundos a la izquierda 👈");
+        }
+        B.registerOrLoginClient({ phone: found.phone });
+        draft.clientName = found.name;
+        draft.clientPhone = found.phone;
+        draft.clientNotes = found.notes || "";
+        B.toast(`👋 ¡Bienvenido de vuelta, ${found.name}!`);
+      };
+
+      root.querySelector("#btnLoginNow").addEventListener("click", () => doLogin(root.querySelector("#loginPhone").value));
+      root.querySelectorAll(".quickLoginBtn").forEach((b) => b.addEventListener("click", () => doLogin(b.dataset.phone)));
+      return;
+    }
+
+    // CLIENTE LOGUEADO: PERFIL + MIS CITAS PROGRAMADAS (REPROGRAMAR / CANCELAR)
+    const clean = String(cli.phone).replace(/[^\d]/g, "");
+    const myBookings = state.bookings
+      .filter((bk) => String(bk.phone).replace(/[^\d]/g, "") === clean)
+      .sort((a, b) => String(b.date + b.time).localeCompare(String(a.date + a.time)));
 
     root.innerHTML = `
+      ${renderSessionBar(state, setTab)}
+
+      <div class="split-booking">
+        <!-- MIS CITAS PROGRAMADAS -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">📅 Mi Programación de Citas (${myBookings.length})</div>
+              <div class="card-sub">Revisa, reprograma para otro día u hora, o cancela en 1 clic sin llamar.</div>
+            </div>
+            <button class="btn btn-gold btn-sm" id="btnAccNewBooking">+ Programar nueva cita</button>
+          </div>
+
+          <div class="list-stack">
+            ${
+              myBookings.length
+                ? myBookings
+                    .map((bk) => {
+                      const br = B.getBarber(bk.barberId);
+                      const isEditable = bk.status !== "Completada" && bk.status !== "Cancelada";
+                      const isEditing = reschedulingCode === bk.code;
+                      const badgeCls =
+                        bk.status === "Completada"
+                          ? "badge-emerald"
+                          : bk.status === "Cancelada"
+                          ? "badge-rose"
+                          : bk.status === "En silla"
+                          ? "badge-gold"
+                          : "badge-sky";
+                      const waMsg = `Hola ${state.shop.name} 👋 Soy ${cli.name}. Confirmo mi cita ${bk.code} (${bk.serviceName}) con ${br.name} para el ${bk.date} a las ${bk.time}.`;
+                      return `
+                        <div class="row-card ${isEditing ? "border-gold" : bk.status === "Completada" ? "border-emerald" : ""}">
+                          <div class="row-between">
+                            <div>
+                              <strong>${formatDayShort(bk.date)} (${esc(bk.date)}) · ${esc(bk.time)}</strong>
+                              <span class="small muted"> · ${esc(bk.code)}</span>
+                              <div class="small muted">💈 ${esc(bk.serviceName)} · ✂️ ${esc(br.name)} · 🔁 ${esc(bk.frequency || "Única")}</div>
+                            </div>
+                            <div class="btn-row">
+                              <strong class="gold-text">${B.money(bk.total)}</strong>
+                              <span class="badge ${badgeCls}">${esc(bk.status)}</span>
+                            </div>
+                          </div>
+
+                          ${
+                            isEditing
+                              ? `
+                            <div class="divider" style="margin:6px 0"></div>
+                            <div class="form-grid">
+                              <label class="field">
+                                <span>Nueva fecha</span>
+                                <input type="date" id="resDate" value="${bk.date}" min="${B.isoDate(0)}" />
+                              </label>
+                              <label class="field">
+                                <span>Nueva hora</span>
+                                <select id="resTime">
+                                  ${state.slots.map((sl) => `<option value="${sl}" ${sl === bk.time ? "selected" : ""}>${sl}</option>`).join("")}
+                                </select>
+                              </label>
+                            </div>
+                            <div class="btn-row" style="margin-top:8px">
+                              <button class="btn btn-gold btn-sm btnSaveReschedule" data-code="${bk.code}">✓ Guardar nueva fecha</button>
+                              <button class="btn btn-outline btn-sm btnCancelResEdit">Cancelar</button>
+                            </div>`
+                              : isEditable
+                              ? `
+                            <div class="btn-row">
+                              <button class="btn btn-outline btn-sm btnStartReschedule" data-code="${bk.code}">🔄 Reprogramar día/hora</button>
+                              <button class="btn btn-emerald btn-sm btnAccWa" data-msg="${esc(waMsg)}">💬 Enviar WhatsApp</button>
+                              <button class="btn btn-ghost btn-sm danger-text btnCancelMyBk" data-code="${bk.code}">✕ Cancelar cita</button>
+                            </div>`
+                              : ""
+                          }
+                        </div>`;
+                    })
+                    .join("")
+                : `<div class="row-card"><p class="muted">Todavía no tienes citas programadas. ¡Programa tu próximo corte en 20 segundos!</p></div>`
+            }
+          </div>
+        </div>
+
+        <!-- MI PERFIL DE CLIENTE -->
+        <div class="card card-gold">
+          <div class="card-head">
+            <div>
+              <div class="card-title">👤 Mi Perfil de Cliente</div>
+              <div class="card-sub">Registrado desde ${esc(cli.registeredAt || B.isoDate(0))} · ${cli.visits} visita(s)</div>
+            </div>
+            <span class="badge badge-gold">${cli.stamps}/6 VIP</span>
+          </div>
+
+          <div class="form-grid">
+            <label class="field full">
+              <span>Nombre</span>
+              <input id="profName" value="${esc(cli.name)}" />
+            </label>
+            <label class="field full">
+              <span>WhatsApp</span>
+              <input value="${esc(cli.phone)}" disabled style="opacity:.7" />
+            </label>
+            <label class="field full">
+              <span>Nivel de corte habitual</span>
+              <select id="profCut">
+                ${state.services.map((s) => `<option value="${esc(s.name)}" ${cli.preferredCut === s.name ? "selected" : ""}>${esc(s.name)} (${B.money(s.price)})</option>`).join("")}
+              </select>
+            </label>
+            <label class="field full">
+              <span>Barbero favorito</span>
+              <select id="profBarber">
+                ${state.barbers.map((b) => `<option value="${esc(b.name)}" ${cli.favoriteBarber === b.name ? "selected" : ""}>${esc(b.name)}</option>`).join("")}
+              </select>
+            </label>
+            <label class="field full">
+              <span>Notas de estilo</span>
+              <textarea id="profNotes" rows="2">${esc(cli.notes || "")}</textarea>
+            </label>
+          </div>
+          <button class="btn btn-gold full-width" style="margin-top:12px" id="btnSaveProfile">💾 Guardar mis preferencias</button>
+        </div>
+      </div>
+    `;
+
+    bindSessionBar(root, setTab);
+
+    root.querySelector("#btnAccNewBooking").addEventListener("click", () => setTab("reservar"));
+    root.querySelector("#btnSaveProfile").addEventListener("click", () => {
+      B.registerOrLoginClient({
+        phone: cli.phone,
+        name: root.querySelector("#profName").value.trim() || cli.name,
+        preferredCut: root.querySelector("#profCut").value,
+        favoriteBarber: root.querySelector("#profBarber").value,
+        notes: root.querySelector("#profNotes").value.trim()
+      });
+      B.toast("Preferencias de tu perfil actualizadas ✅");
+    });
+
+    root.querySelectorAll(".btnStartReschedule").forEach((b) => {
+      b.addEventListener("click", () => {
+        reschedulingCode = b.dataset.code;
+        renderAccountTab(root, state, setTab);
+      });
+    });
+    root.querySelectorAll(".btnCancelResEdit").forEach((b) => {
+      b.addEventListener("click", () => {
+        reschedulingCode = null;
+        renderAccountTab(root, state, setTab);
+      });
+    });
+    root.querySelectorAll(".btnSaveReschedule").forEach((b) => {
+      b.addEventListener("click", () => {
+        const bk = state.bookings.find((x) => x.code === b.dataset.code);
+        if (!bk) return;
+        const newDate = root.querySelector("#resDate").value;
+        const newTime = root.querySelector("#resTime").value;
+        const conflict = state.bookings.some(
+          (x) => x.code !== bk.code && x.barberId === bk.barberId && x.date === newDate && x.time === newTime && x.status !== "Cancelada"
+        );
+        if (conflict) return B.toast("Ese horario ya está ocupado con ese barbero. Elige otra hora ⏰");
+        bk.date = newDate;
+        bk.time = newTime;
+        bk.status = "Confirmada";
+        reschedulingCode = null;
+        B.save();
+        B.toast(`🔄 Cita ${bk.code} reprogramada para ${formatDayShort(newDate)} a las ${newTime} ✅`);
+      });
+    });
+    root.querySelectorAll(".btnCancelMyBk").forEach((b) => {
+      b.addEventListener("click", () => {
+        const bk = state.bookings.find((x) => x.code === b.dataset.code);
+        if (bk && window.confirm("¿Seguro que deseas cancelar esta cita?")) {
+          bk.status = "Cancelada";
+          B.save();
+          B.toast(`Cita ${bk.code} cancelada. El horario quedó liberado.`);
+        }
+      });
+    });
+    root.querySelectorAll(".btnAccWa").forEach((b) => b.addEventListener("click", () => B.openWA(b.dataset.msg)));
+  }
+
+  function renderVipTab(root, state, setTab) {
+    const active = B.getActiveClient();
+    const clean = (active ? active.phone : vipSearch).replace(/[^\d]/g, "");
+    const found =
+      state.clients.find((c) => String(c.phone).replace(/[^\d]/g, "").includes(clean) && clean.length >= 4) ||
+      state.clients[0];
+    const remaining = Math.max(0, 6 - found.stamps);
+    const refMsg = `¡Ey! Te recomiendo ${state.shop.name} 💈 Puedes elegir Corte Básico, Normal, Intermedio o Profesional y programar el día que quieras sin hacer fila. Con mi código TRAE1AMIGO nos dan ${B.money(5)} de descuento a los dos.`;
+
+    root.innerHTML = `
+      ${renderSessionBar(state, setTab)}
       <div class="grid-2">
         <div class="vip-card">
           <div class="row-between">
@@ -431,7 +904,7 @@
             </div>
           </div>
           <div class="btn-row">
-            <input id="vipInput" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)" value="${esc(vipSearch)}" placeholder="Ej. 3005551122" />
+            <input id="vipInput" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)" value="${esc(active ? active.phone : vipSearch)}" placeholder="Ej. 3005551122" />
             <button class="btn btn-gold" id="btnSearchVip">Consultar</button>
           </div>
 
@@ -446,16 +919,19 @@
       </div>
     `;
 
+    bindSessionBar(root, setTab);
     root.querySelector("#btnSearchVip").addEventListener("click", () => {
       vipSearch = root.querySelector("#vipInput").value;
-      renderVipTab(root, state);
+      renderVipTab(root, state, setTab);
     });
     root.querySelector("#btnShareRef").addEventListener("click", () => B.openWA(refMsg, ""));
     root.querySelector("#btnCopyRef").addEventListener("click", () => B.copy("TRAE1AMIGO", "Código de referido copiado ✅"));
   }
 
-  function renderReviewTab(root, state) {
+  function renderReviewTab(root, state, setTab) {
+    const active = B.getActiveClient();
     root.innerHTML = `
+      ${renderSessionBar(state, setTab)}
       <div class="card card-gold" style="max-width:680px;margin:0 auto">
         <div class="card-head">
           <div>
@@ -468,7 +944,7 @@
         <div class="form-grid">
           <label class="field">
             <span>Tu nombre</span>
-            <input id="rvName" placeholder="Ej. Carlos Méndez" />
+            <input id="rvName" placeholder="Ej. Carlos Méndez" value="${esc(active ? active.name : "")}" />
           </label>
           <label class="field">
             <span>¿Quién te atendió?</span>
@@ -511,10 +987,11 @@
       </div>
     `;
 
+    bindSessionBar(root, setTab);
     root.querySelectorAll("[data-st]").forEach((btn) => {
       btn.addEventListener("click", () => {
         clientRating = Number(btn.dataset.st);
-        renderReviewTab(root, state);
+        renderReviewTab(root, state, setTab);
       });
     });
 
