@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>Blade & Crown · Barber Club | Web App Interactiva</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mode="client">
+  <!-- Top Sticky Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-emblem">💈</div>
+        <div>
+          <div class="brand-title" id="hdrShopName">BLADE & CROWN</div>
+          <div class="brand-meta" id="hdrShopMeta">Barber Club · Abierto hoy 9:00 AM – 8:00 PM</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <select id="hdrCurrencySelect" class="currency-select" aria-label="Cambiar moneda" title="Cambiar moneda"></select>
+        <div class="mode-switch" role="tablist" aria-label="Modo de visualización">
+          <button class="mode-btn active" data-mode-btn="client" id="btnModeClient">💈 Cliente</button>
+          <button class="mode-btn" data-mode-btn="owner" id="btnModeOwner">👑 Dueño <span class="alert-dot" id="ownerAlertBadge" hidden></span></button>
+        </div>
+        <button class="icon-pill" id="btnOpenSettings" title="Personalizar barbería (Demo en vivo)">⚙️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub-Navigation Tabs -->
+  <nav class="subnav" id="subnavBar"></nav>
+
+  <!-- Main Interactive Viewport -->
+  <main class="container" id="mainRoot"></main>
+
+  <!-- Floating Mobile Action Bar (Client Mode) -->
+  <div class="mobile-dock" id="mobileDock"></div>
+
+  <!-- Settings / White-Label Customization Modal -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <h3>⚙️ Personalizar Barbería (Modo Demo)</h3>
+          <p class="muted small">Cambia el nombre y datos en 10 segundos para mostrarle la app a cualquier barbería real.</p>
+        </div>
+        <button class="icon-pill" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label class="field full">
+            <span>Nombre de la barbería</span>
+            <input type="text" id="setShopName" />
+          </label>
+          <label class="field">
+            <span>WhatsApp (con código país)</span>
+            <input type="text" id="setWhatsapp" />
+          </label>
+          <label class="field">
+            <span>Moneda principal</span>
+            <select id="setCurrencyCode"></select>
+          </label>
+          <label class="field">
+            <span>Comisión por barbero (%)</span>
+            <input type="number" id="setCommission" min="10" max="90" />
+          </label>
+          <label class="field">
+            <span>Horario visible</span>
+            <input type="text" id="setHours" />
+          </label>
+          <label class="field full">
+            <span>Dirección / Ubicación</span>
+            <input type="text" id="setAddress" />
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost danger-text" id="btnResetDemo">↺ Restaurar demo</button>
+        <div class="btn-row">
+          <button class="btn btn-outline" id="btnCancelSettings">Cancelar</button>
+          <button class="btn btn-gold" id="btnSaveSettings">Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/client-view.js"></script>
+  <script src="js/owner-view.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
