@@ -14,8 +14,16 @@
     <div class="header-inner">
       <div class="brand-wrap">
         <div class="brand-emblem">💈</div>
-        <div>
-          <div class="brand-title" id="hdrShopName">BLADE & CROWN</div>
+        <div class="brand-info">
+          <div class="brand-title-row" id="brandTitleView">
+            <div class="brand-title" id="hdrShopName" title="Haz clic en modo Dueño para cambiar el nombre">BLADE & CROWN</div>
+            <button type="button" class="edit-name-pill" id="btnInlineEditName" title="Cambiar nombre de tu barbería">✏️ Editar</button>
+          </div>
+          <div class="inline-name-form" id="inlineNameEditor" hidden>
+            <input type="text" id="inlineNameInput" class="inline-name-input" maxlength="40" placeholder="Nombre de tu barbería" />
+            <button type="button" class="btn btn-gold btn-sm" id="btnSaveInlineName">✓</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCancelInlineName">✕</button>
+          </div>
           <div class="brand-meta" id="hdrShopMeta">Barber Club · Abierto hoy 9:00 AM – 8:00 PM</div>
         </div>
       </div>
@@ -54,7 +62,11 @@
         <div class="form-grid">
           <label class="field full">
             <span>Nombre de la barbería</span>
-            <input type="text" id="setShopName" />
+            <input type="text" id="setShopName" placeholder="Ej. Barbería El Rey" />
+          </label>
+          <label class="field full">
+            <span>Eslogan / Subtítulo</span>
+            <input type="text" id="setTagline" placeholder="Ej. Estilo, Precisión & Barba" />
           </label>
           <label class="field">
             <span>WhatsApp (con código país)</span>
