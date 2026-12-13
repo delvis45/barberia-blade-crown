@@ -372,6 +372,19 @@
       `• Ranking barberos: ${barberStats.map((b) => `${b.br.name.split(" ")[0]} ${B.money(b.gross)} (${b.count})`).join(" · ")}`;
 
     root.innerHTML = `
+      <!-- Barra Rápida de Marca Editable para el Dueño -->
+      <section class="brand-edit-bar">
+        <div class="brand-edit-inputs">
+          <span class="badge badge-gold">🏪 Tu Barbería</span>
+          <input id="dashShopName" type="text" maxlength="40" value="${esc(state.shop.name)}" placeholder="Nombre de tu barbería" aria-label="Nombre de tu barbería" />
+          <input id="dashShopTagline" type="text" maxlength="55" value="${esc(state.shop.tagline || "")}" placeholder="Eslogan (ej. Estilo & Barba)" aria-label="Eslogan de tu barbería" />
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-gold btn-sm" id="btnSaveDashBrand">💾 Guardar nombre</button>
+          <button class="btn btn-outline btn-sm" id="btnCopyCustomLink">🔗 Copiar link con mi nombre</button>
+        </div>
+      </section>
+
       <!-- KPIs Ejecutivos -->
       <section class="grid-4" style="margin-bottom:16px">
         <div class="kpi-card" style="border-color:var(--border-gold)">
@@ -608,6 +621,26 @@
     `;
 
     // Bindings del Dashboard
+    root.querySelector("#btnSaveDashBrand").addEventListener("click", () => {
+      const n = root.querySelector("#dashShopName").value.trim();
+      const t = root.querySelector("#dashShopTagline").value.trim();
+      if (!n) return B.toast("Escribe el nombre de tu barbería.");
+      state.shop.name = n;
+      if (t) state.shop.tagline = t;
+      B.save();
+      B.toast(`💈 Marca actualizada a "${n}" en toda la app!`);
+    });
+    root.querySelector("#btnCopyCustomLink").addEventListener("click", () => {
+      const n = root.querySelector("#dashShopName").value.trim();
+      const t = root.querySelector("#dashShopTagline").value.trim();
+      if (n && n !== state.shop.name) {
+        state.shop.name = n;
+        if (t) state.shop.tagline = t;
+        B.save();
+      }
+      B.copy(B.getShareUrl(), `🔗 Link personalizado de "${state.shop.name}" copiado. Compártelo a tus clientes!`);
+    });
+
     root.querySelectorAll("[data-period]").forEach((btn) => {
       btn.addEventListener("click", () => {
         chartPeriod = btn.dataset.period;
