@@ -71,6 +71,104 @@ body {
   min-width: 0;
 }
 
+.brand-info {
+  min-width: 0;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.edit-name-pill {
+  display: none;
+  border: 1px solid var(--border-gold);
+  background: var(--gold-soft);
+  color: var(--gold-bright);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body[data-mode="owner"] .edit-name-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+body[data-mode="owner"] .brand-title {
+  cursor: pointer;
+}
+
+.inline-name-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inline-name-form[hidden] {
+  display: none;
+}
+
+.inline-name-input {
+  width: 190px;
+  max-width: 44vw;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--gold);
+  background: var(--bg-card);
+  color: var(--gold-bright);
+  font-size: 14px;
+  font-weight: 800;
+  font-family: inherit;
+  outline: none;
+}
+
+.brand-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.14), rgba(23, 28, 36, 0.96));
+  border: 1px solid var(--border-gold);
+  margin-bottom: 16px;
+}
+
+.brand-edit-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.brand-edit-inputs input {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-family: inherit;
+  min-width: 170px;
+}
+
+.brand-edit-inputs input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
 .brand-emblem {
   width: 42px;
   height: 42px;
