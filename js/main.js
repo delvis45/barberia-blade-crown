@@ -98,9 +98,56 @@
   function setMode(newMode) {
     mode = newMode;
     activeTab = newMode === "client" ? "reservar" : "dashboard";
+    closeInlineNameEditor();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // Inline editable shop name right in the header (Owner mode)
+  function openInlineNameEditor() {
+    if (mode !== "owner") return;
+    const viewEl = document.getElementById("brandTitleView");
+    const editEl = document.getElementById("inlineNameEditor");
+    const inp = document.getElementById("inlineNameInput");
+    if (!viewEl || !editEl || !inp) return;
+    inp.value = B.get().shop.name;
+    viewEl.hidden = true;
+    editEl.hidden = false;
+    inp.focus();
+    inp.select();
+  }
+
+  function closeInlineNameEditor() {
+    const viewEl = document.getElementById("brandTitleView");
+    const editEl = document.getElementById("inlineNameEditor");
+    if (viewEl) viewEl.hidden = false;
+    if (editEl) editEl.hidden = true;
+  }
+
+  function saveInlineShopName() {
+    const inp = document.getElementById("inlineNameInput");
+    if (!inp) return;
+    const newName = inp.value.trim();
+    if (!newName) {
+      B.toast("Escribe el nombre de tu barbería.");
+      return;
+    }
+    B.get().shop.name = newName;
+    closeInlineNameEditor();
+    B.save();
+    B.toast(`Nombre actualizado a "${newName}" 💈`);
+  }
+
+  document.getElementById("btnInlineEditName").addEventListener("click", openInlineNameEditor);
+  document.getElementById("hdrShopName").addEventListener("click", () => {
+    if (mode === "owner") openInlineNameEditor();
+  });
+  document.getElementById("btnSaveInlineName").addEventListener("click", saveInlineShopName);
+  document.getElementById("btnCancelInlineName").addEventListener("click", closeInlineNameEditor);
+  document.getElementById("inlineNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") saveInlineShopName();
+    if (e.key === "Escape") closeInlineNameEditor();
+  });
 
   // Mode buttons
   document.querySelectorAll("[data-mode-btn]").forEach((btn) => {
@@ -124,6 +171,7 @@
     populateCurrencySelects();
     const s = B.get().shop;
     document.getElementById("setShopName").value = s.name;
+    document.getElementById("setTagline").value = s.tagline || "";
     document.getElementById("setWhatsapp").value = s.whatsapp;
     document.getElementById("setCurrencyCode").value = s.currencyCode || "USD";
     document.getElementById("setCommission").value = s.commissionPct;
@@ -143,6 +191,7 @@
     const code = document.getElementById("setCurrencyCode").value || "USD";
     const cur = B.CURRENCIES.find((c) => c.code === code) || B.CURRENCIES[0];
     s.name = document.getElementById("setShopName").value.trim() || s.name;
+    s.tagline = document.getElementById("setTagline").value.trim() || s.tagline;
     s.whatsapp = document.getElementById("setWhatsapp").value.trim() || s.whatsapp;
     s.currencyCode = cur.code;
     s.currency = cur.symbol;
