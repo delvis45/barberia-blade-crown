@@ -345,11 +345,36 @@
   let state = load();
   const listeners = [];
 
+  function applyUrlBrandOverrides(targetState) {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const negocio = params.get("negocio");
+      const sub = params.get("sub");
+      const moneda = params.get("moneda");
+      const wa = params.get("wa");
+      if (negocio && negocio.trim()) {
+        targetState.shop.name = negocio.trim().slice(0, 45);
+      }
+      if (sub && sub.trim()) {
+        targetState.shop.tagline = sub.trim().slice(0, 60);
+      }
+      if (moneda && CURRENCIES.some((c) => c.code === moneda.toUpperCase())) {
+        const cur = CURRENCIES.find((c) => c.code === moneda.toUpperCase());
+        targetState.shop.currencyCode = cur.code;
+        targetState.shop.currency = cur.symbol;
+      }
+      if (wa && wa.replace(/[^\d]/g, "").length >= 7) {
+        targetState.shop.whatsapp = wa.replace(/[^\d]/g, "");
+      }
+    } catch (e) {}
+    return targetState;
+  }
+
   function load() {
     try {
       const def = defaultState();
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return def;
+      if (!raw) return applyUrlBrandOverrides(def);
       const parsed = JSON.parse(raw);
       const merged = Object.assign(def, parsed);
       merged.shop = Object.assign(def.shop, parsed.shop || {});
@@ -360,10 +385,22 @@
       if (!Array.isArray(merged.weeklyHistory)) merged.weeklyHistory = def.weeklyHistory;
       if (!Array.isArray(merged.monthlyHistory)) merged.monthlyHistory = def.monthlyHistory;
       if (merged.reviews && merged.reviews.length <= 2) merged.reviews = def.reviews;
-      return merged;
+      return applyUrlBrandOverrides(merged);
     } catch (e) {
-      return defaultState();
+      return applyUrlBrandOverrides(defaultState());
     }
+  }
+
+  function getShareUrl() {
+    const base = window.location.origin + window.location.pathname;
+    const params = new URLSearchParams();
+    params.set("negocio", state.shop.name);
+    if (state.shop.tagline) params.set("sub", state.shop.tagline);
+    if (state.shop.currencyCode && state.shop.currencyCode !== "USD") {
+      params.set("moneda", state.shop.currencyCode);
+    }
+    if (state.shop.whatsapp) params.set("wa", state.shop.whatsapp);
+    return base + "?" + params.toString();
   }
 
   function save() {
@@ -557,6 +594,7 @@
     fromBase,
     toBase,
     money,
+    getShareUrl,
     toast,
     copy,
     openWA,
