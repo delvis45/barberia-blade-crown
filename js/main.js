@@ -7,6 +7,7 @@
   const CLIENT_TABS = [
     { id: "reservar", label: "💈 Programar Corte" },
     { id: "cuenta", label: "👤 Mi Cuenta & Registro" },
+    { id: "estilos", label: "✂️ Estilos & Tienda" },
     { id: "vip", label: "👑 Mi Tarjeta VIP (6=1)" },
     { id: "opinar", label: "⭐ Calificar mi Corte" }
   ];
@@ -177,6 +178,10 @@
     document.getElementById("setCommission").value = s.commissionPct;
     document.getElementById("setHours").value = s.hours;
     document.getElementById("setAddress").value = s.address;
+    const brs = B.get().barbers;
+    if (brs[0]) document.getElementById("setBarber1").value = brs[0].name;
+    if (brs[1]) document.getElementById("setBarber2").value = brs[1].name;
+    if (brs[2]) document.getElementById("setBarber3").value = brs[2].name;
     modal.hidden = false;
   }
   function closeSettings() {
@@ -198,6 +203,21 @@
     s.commissionPct = Math.min(90, Math.max(10, Number(document.getElementById("setCommission").value) || 50));
     s.hours = document.getElementById("setHours").value.trim() || s.hours;
     s.address = document.getElementById("setAddress").value.trim() || s.address;
+    const brs = B.get().barbers;
+    const makeInitials = (name) =>
+      name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0].toUpperCase())
+        .join("") || "BR";
+    ["setBarber1", "setBarber2", "setBarber3"].forEach((id, idx) => {
+      const val = document.getElementById(id).value.trim();
+      if (val && brs[idx]) {
+        brs[idx].name = val;
+        brs[idx].initials = makeInitials(val);
+      }
+    });
     B.save();
     closeSettings();
     B.toast(`Barbería actualizada (${cur.flag} ${cur.code}) ✨`);
