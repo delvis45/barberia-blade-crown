@@ -22,6 +22,9 @@
 
   let mode = "client"; // "client" | "owner"
   let activeTab = "reservar";
+  let clientOnlyLocked = B.isClientOnlyUrl();
+  let ownerUnlocked = !clientOnlyLocked && sessionStorage.getItem("bc_owner_unlocked") === "1";
+  let pendingOwnerAction = null; // "owner" | "settings"
 
   function populateCurrencySelects() {
     const hdrSel = document.getElementById("hdrCurrencySelect");
@@ -42,6 +45,7 @@
     const state = B.get();
     populateCurrencySelects();
     document.body.setAttribute("data-mode", mode);
+    document.body.setAttribute("data-client-only", clientOnlyLocked && !ownerUnlocked ? "true" : "false");
     document.title = `${state.shop.name} · Web App Interactiva`;
 
     const hdrSel = document.getElementById("hdrCurrencySelect");
@@ -97,12 +101,90 @@
   }
 
   function setMode(newMode) {
+    if (newMode === "owner" && !ownerUnlocked) {
+      openPinModal("owner");
+      return;
+    }
     mode = newMode;
     activeTab = newMode === "client" ? "reservar" : "dashboard";
     closeInlineNameEditor();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // Owner PIN Gate Modal
+  const pinModal = document.getElementById("ownerPinModal");
+  function openPinModal(targetAction) {
+    pendingOwnerAction = targetAction || "owner";
+    const pinInp = document.getElementById("ownerPinInput");
+    const errEl = document.getElementById("pinErrorMsg");
+    const hintEl = document.getElementById("pinDefaultHint");
+    const currentPin = String(B.get().shop.ownerPin || "1234");
+    if (hintEl) hintEl.hidden = currentPin !== "1234";
+    if (errEl) errEl.hidden = true;
+    pinInp.value = "";
+    pinModal.hidden = false;
+    setTimeout(() => pinInp.focus(), 40);
+  }
+
+  function closePinModal() {
+    pinModal.hidden = true;
+    pendingOwnerAction = null;
+  }
+
+  function submitOwnerPin() {
+    const entered = document.getElementById("ownerPinInput").value.trim();
+    const expected = String(B.get().shop.ownerPin || "1234");
+    const errEl = document.getElementById("pinErrorMsg");
+    if (entered !== expected) {
+      if (errEl) errEl.hidden = false;
+      document.getElementById("ownerPinInput").select();
+      return;
+    }
+    ownerUnlocked = true;
+    clientOnlyLocked = false;
+    sessionStorage.setItem("bc_owner_unlocked", "1");
+    const act = pendingOwnerAction;
+    closePinModal();
+    B.toast("🔓 Acceso de Dueño desbloqueado");
+    if (act === "settings") {
+      openSettings();
+    } else {
+      setMode("owner");
+    }
+  }
+
+  document.getElementById("btnClosePinModal").addEventListener("click", closePinModal);
+  document.getElementById("btnCancelPinModal").addEventListener("click", closePinModal);
+  document.getElementById("btnSubmitPin").addEventListener("click", submitOwnerPin);
+  document.getElementById("ownerPinInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitOwnerPin();
+    if (e.key === "Escape") closePinModal();
+  });
+
+  // Lock owner panel immediately
+  document.getElementById("btnLockOwner").addEventListener("click", () => {
+    ownerUnlocked = false;
+    sessionStorage.removeItem("bc_owner_unlocked");
+    mode = "client";
+    activeTab = "reservar";
+    closeInlineNameEditor();
+    render();
+    B.toast("🔒 Panel Dueño bloqueado (ahora estás en Vista Cliente)");
+  });
+
+  // Secret 5-tap on the 💈 emblem to open Owner PIN even on ?vista=cliente
+  let logoTapCount = 0;
+  let logoTapTimer = null;
+  document.querySelector(".brand-emblem").addEventListener("click", () => {
+    logoTapCount += 1;
+    clearTimeout(logoTapTimer);
+    logoTapTimer = setTimeout(() => (logoTapCount = 0), 1500);
+    if (logoTapCount >= 5) {
+      logoTapCount = 0;
+      openPinModal("owner");
+    }
+  });
 
   // Inline editable shop name right in the header (Owner mode)
   function openInlineNameEditor() {
@@ -169,6 +251,10 @@
   // Settings Modal (White-Label Demo Switcher)
   const modal = document.getElementById("settingsModal");
   function openSettings() {
+    if (!ownerUnlocked) {
+      openPinModal("settings");
+      return;
+    }
     populateCurrencySelects();
     const s = B.get().shop;
     document.getElementById("setShopName").value = s.name;
@@ -176,6 +262,7 @@
     document.getElementById("setWhatsapp").value = s.whatsapp;
     document.getElementById("setCurrencyCode").value = s.currencyCode || "USD";
     document.getElementById("setCommission").value = s.commissionPct;
+    document.getElementById("setOwnerPin").value = s.ownerPin || "1234";
     document.getElementById("setHours").value = s.hours;
     document.getElementById("setAddress").value = s.address;
     const brs = B.get().barbers;
@@ -201,6 +288,10 @@
     s.currencyCode = cur.code;
     s.currency = cur.symbol;
     s.commissionPct = Math.min(90, Math.max(10, Number(document.getElementById("setCommission").value) || 50));
+    const newPin = document.getElementById("setOwnerPin").value.replace(/[^\d]/g, "");
+    if (newPin.length >= 4) {
+      s.ownerPin = newPin;
+    }
     s.hours = document.getElementById("setHours").value.trim() || s.hours;
     s.address = document.getElementById("setAddress").value.trim() || s.address;
     const brs = B.get().barbers;
