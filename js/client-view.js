@@ -22,6 +22,7 @@
   let clientRating = 0;
   let lastReviewFeedback = null;
   let reschedulingCode = null;
+  let conflictSlotHint = null; // { time, barberId, date }
 
   function calcDraft(state) {
     const srv = state.services.find((s) => s.id === draft.serviceId) || state.services[0];
@@ -138,6 +139,11 @@
 
     if (activeTab === "cuenta") {
       renderAccountTab(root, state, setTab);
+      return;
+    }
+
+    if (activeTab === "estilos") {
+      renderStylesShopTab(root, state, setTab);
       return;
     }
 
@@ -335,10 +341,42 @@
                 .map((slot) => {
                   const isTaken = takenSlots.includes(slot);
                   const isSel = draft.time === slot && !isTaken;
-                  return `<button type="button" class="slot-btn ${isTaken ? "taken" : isSel ? "selected" : ""}" data-slot="${slot}" ${isTaken ? "disabled" : ""}>${slot}</button>`;
+                  return `<button type="button" class="slot-btn ${isTaken ? "taken-clickable" : isSel ? "selected" : ""}" data-slot="${slot}" data-taken="${isTaken ? "1" : "0"}" title="${isTaken ? "Ocupado — haz clic para ver barberos libres a esta hora" : "Horario disponible"}">${slot}${isTaken ? " · Ocup." : ""}</button>`;
                 })
                 .join("")}
             </div>
+
+            ${
+              conflictSlotHint && conflictSlotHint.date === draft.date && conflictSlotHint.barberId === draft.barberId
+                ? (() => {
+                    const freeBarbers = state.barbers.filter((br) => {
+                      if (br.id === draft.barberId) return false;
+                      return !state.bookings.some(
+                        (bk) => bk.barberId === br.id && bk.date === draft.date && bk.time === conflictSlotHint.time && bk.status !== "Cancelada"
+                      );
+                    });
+                    const nextFreeSameBarber = state.slots.find((sl) => !takenSlots.includes(sl));
+                    return `
+                      <div class="conflict-box">
+                        <div><strong>⚠️ ${esc(B.getBarber(draft.barberId).name)} ya tiene ocupado las ${esc(conflictSlotHint.time)} el ${formatDayShort(draft.date)}</strong></div>
+                        <div class="small muted">Para evitar dobles reservas, elige una de estas alternativas libres al instante:</div>
+                        <div class="btn-row">
+                          ${freeBarbers
+                            .map(
+                              (fb) =>
+                                `<button type="button" class="btn btn-gold btn-sm btnSwitchFreeBarber" data-bid="${fb.id}" data-time="${conflictSlotHint.time}">⚡ Cambiar a ${esc(fb.name)} (${esc(conflictSlotHint.time)})</button>`
+                            )
+                            .join("")}
+                          ${
+                            nextFreeSameBarber
+                              ? `<button type="button" class="btn btn-outline btn-sm btnPickAltTime" data-time="${nextFreeSameBarber}">⏰ Seguir con ${esc(B.getBarber(draft.barberId).name.split(" ")[0])} a las ${nextFreeSameBarber}</button>`
+                              : `<span class="small danger-text">No quedan horas libres hoy con este barbero. Prueba otro día arriba.</span>`
+                          }
+                        </div>
+                      </div>`;
+                  })()
+                : ""
+            }
           </div>
         </div>
 
@@ -436,6 +474,7 @@
       btn.addEventListener("click", () => {
         draft.barberId = btn.dataset.barber;
         draft.time = "";
+        conflictSlotHint = null;
         window.renderClientView(root, activeTab, setTab);
       });
     });
@@ -444,6 +483,7 @@
       btn.addEventListener("click", () => {
         draft.date = btn.dataset.qdate;
         draft.time = "";
+        conflictSlotHint = null;
         window.renderClientView(root, activeTab, setTab);
       });
     });
@@ -452,6 +492,7 @@
       if (e.target.value) {
         draft.date = e.target.value;
         draft.time = "";
+        conflictSlotHint = null;
         window.renderClientView(root, activeTab, setTab);
       }
     });
@@ -461,9 +502,34 @@
       window.renderClientView(root, activeTab, setTab);
     });
 
-    root.querySelectorAll(".slot-btn:not(.taken)").forEach((btn) => {
+    root.querySelectorAll(".slot-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (btn.dataset.taken === "1") {
+          conflictSlotHint = { time: btn.dataset.slot, barberId: draft.barberId, date: draft.date };
+          window.renderClientView(root, activeTab, setTab);
+          return;
+        }
+        conflictSlotHint = null;
         draft.time = btn.dataset.slot;
+        window.renderClientView(root, activeTab, setTab);
+      });
+    });
+
+    root.querySelectorAll(".btnSwitchFreeBarber").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.barberId = btn.dataset.bid;
+        draft.time = btn.dataset.time;
+        conflictSlotHint = null;
+        B.toast(`✅ Cambiado a ${B.getBarber(draft.barberId).name} a las ${draft.time}`);
+        window.renderClientView(root, activeTab, setTab);
+      });
+    });
+
+    root.querySelectorAll(".btnPickAltTime").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        draft.time = btn.dataset.time;
+        conflictSlotHint = null;
+        B.toast(`⏰ Horario actualizado a las ${draft.time}`);
         window.renderClientView(root, activeTab, setTab);
       });
     });
@@ -479,6 +545,18 @@
       if (cleanPhone.length < 6) return B.toast("Ingresa un número de WhatsApp válido (mín. 6 dígitos).");
 
       const barber = B.getBarber(draft.barberId);
+      // Doble verificación anti-conflictos antes de guardar
+      const alreadyTaken = state.bookings.some(
+        (bk) => bk.barberId === barber.id && bk.date === draft.date && bk.time === draft.time && bk.status !== "Cancelada"
+      );
+      if (alreadyTaken) {
+        conflictSlotHint = { time: draft.time, barberId: barber.id, date: draft.date };
+        draft.time = "";
+        B.toast("⚠️ Ese turno ya fue reservado. Mira los barberos libres sugeridos.");
+        window.renderClientView(root, activeTab, setTab);
+        return;
+      }
+
       // Registra o inicia sesión automáticamente al cliente
       B.registerOrLoginClient({
         name: draft.clientName.trim(),
@@ -849,6 +927,111 @@
       });
     });
     root.querySelectorAll(".btnAccWa").forEach((b) => b.addEventListener("click", () => B.openWA(b.dataset.msg)));
+  }
+
+  /* ---------------------------------------------------------
+     TAB: GALERÍA DE ESTILOS Y TIENDA DE BARBERÍA
+     --------------------------------------------------------- */
+  function renderStylesShopTab(root, state, setTab) {
+    root.innerHTML = `
+      ${renderSessionBar(state, setTab)}
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">✂️ Galería de Estilos según tu Necesidad</div>
+            <div class="card-sub">¿No sabes qué nivel elegir? Elige tu estilo visual y te lo cargamos listo para programar.</div>
+          </div>
+          <span class="badge badge-gold">Guía rápida</span>
+        </div>
+
+        <div class="grid-2">
+          ${(state.styleGallery || [])
+            .map((st) => {
+              const srv = state.services.find((s) => s.id === st.serviceId) || state.services[0];
+              return `
+                <div class="style-card">
+                  <div class="style-visual">
+                    <span>${st.icon}</span>
+                    <span class="badge badge-gold">${esc(srv.name)} · ${B.money(srv.price)}</span>
+                  </div>
+                  <div>
+                    <div class="row-between">
+                      <strong style="font-size:16px">${esc(st.name)}</strong>
+                      <span class="small muted">${esc(st.tag)}</span>
+                    </div>
+                    <p class="small muted" style="margin-top:4px">${esc(st.desc)}</p>
+                  </div>
+                  <button class="btn btn-gold btn-sm full-width btnPickStyle" data-srv="${srv.id}" data-style="${esc(st.name)}">
+                    💈 Programar este estilo →
+                  </button>
+                </div>`;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <div class="card card-gold">
+        <div class="card-head">
+          <div>
+            <div class="card-title">🧴 Tienda Grooming — ${esc(state.shop.name)}</div>
+            <div class="card-sub">Productos profesionales para mantener tu corte impecable en casa.</div>
+          </div>
+          <span class="badge badge-emerald">Recoge en local o envío</span>
+        </div>
+
+        <div class="grid-2">
+          ${(state.products || [])
+            .map((p) => {
+              const waOrder = `Hola ${state.shop.name} 👋 Quiero apartar este producto: ${p.name} (${B.money(p.price)}). ¿Lo tienen disponible hoy?`;
+              return `
+                <div class="row-card">
+                  <div class="row-between">
+                    <div>
+                      <strong style="font-size:15px">${p.icon} ${esc(p.name)}</strong>
+                      <div class="small gold-text">${esc(p.tag)}</div>
+                    </div>
+                    <strong class="gold-text" style="font-size:18px">${B.money(p.price)}</strong>
+                  </div>
+                  <p class="small muted">${esc(p.desc)}</p>
+                  <div class="btn-row">
+                    ${
+                      p.extraId
+                        ? `<button class="btn btn-gold btn-sm btnAddProdToQuote" data-extra="${p.extraId}">➕ Sumar a mi reserva</button>`
+                        : ""
+                    }
+                    <button class="btn btn-emerald btn-sm btnOrderProdWa" data-msg="${esc(waOrder)}">💬 Apartar por WhatsApp</button>
+                  </div>
+                </div>`;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    bindSessionBar(root, setTab);
+
+    root.querySelectorAll(".btnPickStyle").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.serviceId = b.dataset.srv;
+        draft._userPickedService = true;
+        draft.clientNotes = "Estilo elegido: " + b.dataset.style;
+        B.toast(`✂️ Estilo "${b.dataset.style}" cargado. Elige tu día y hora.`);
+        setTab("reservar");
+      });
+    });
+
+    root.querySelectorAll(".btnAddProdToQuote").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (!draft.extras.includes(b.dataset.extra)) draft.extras.push(b.dataset.extra);
+        B.toast("🧴 Producto sumado a tu reserva ✅");
+        setTab("reservar");
+      });
+    });
+
+    root.querySelectorAll(".btnOrderProdWa").forEach((b) => {
+      b.addEventListener("click", () => B.openWA(b.dataset.msg));
+    });
   }
 
   function renderVipTab(root, state, setTab) {
