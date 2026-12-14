@@ -86,6 +86,80 @@
         { id: "ex-wax", name: "Cera Matte Profesional (para llevar)", price: 12 }
       ],
 
+      styleGallery: [
+        {
+          id: "sty-1",
+          name: "Buzz Cut / Clásico Limpio",
+          tag: "Práctico · 25 min",
+          serviceId: "cut-basico",
+          icon: "✂️",
+          desc: "Corte parejo y pulcro a máquina o tijera tradicional, fácil de peinar cada mañana."
+        },
+        {
+          id: "sty-2",
+          name: "Ejecutivo / Clásico Degradado",
+          tag: "Elegante · 35 min",
+          serviceId: "cut-normal",
+          icon: "💈",
+          desc: "Laterales prolijos con degradado suave, navaja en cuello y patillas definidas."
+        },
+        {
+          id: "sty-3",
+          name: "Low / Mid Skin Fade",
+          tag: "Tendencia 🔥 · 45 min",
+          serviceId: "cut-intermedio",
+          icon: "⚡",
+          desc: "Degradado exacto a cero con transición limpia, cejas perfiladas y textura mate."
+        },
+        {
+          id: "sty-4",
+          name: "Fade de Autor + Ritual Barba VIP",
+          tag: "Premium 👑 · 60 min",
+          serviceId: "cut-profesional",
+          icon: "👑",
+          desc: "Diseño según tu rostro, barba con toalla caliente aromática y mascarilla facial."
+        }
+      ],
+
+      products: [
+        {
+          id: "prod-wax",
+          extraId: "ex-wax",
+          name: "Cera Matte Profesional 100g",
+          price: 12,
+          tag: "Fijación fuerte · Cero brillo",
+          icon: "🧴",
+          desc: "Acabado natural todo el día sin dejar residuos ni grasa."
+        },
+        {
+          id: "prod-oil",
+          extraId: null,
+          name: "Aceite Elixir para Barba 30ml",
+          price: 15,
+          tag: "Argán + Cedro",
+          icon: "💧",
+          desc: "Suaviza la barba, evita picazón y deja aroma amaderado premium."
+        },
+        {
+          id: "prod-shampoo",
+          extraId: null,
+          name: "Shampoo Mentolado Anticaída",
+          price: 14,
+          tag: "Frescura inmediata",
+          icon: "❄️",
+          desc: "Limpieza profunda del cuero cabelludo con efecto refrescante."
+        },
+        {
+          id: "prod-kit",
+          extraId: null,
+          name: "Kit Grooming Completo (Cera + Aceite + Peine)",
+          price: 32,
+          tag: "Ahorra 18% 🎁",
+          icon: "🎁",
+          desc: "El combo ideal para mantener tu corte y barba impecables en casa."
+        }
+      ],
+
       barbers: [
         { id: "b-leo", name: "Leo Vargas", initials: "LV", specialty: "Skin Fade & Diseño", rating: "4.9", chair: "Silla 1" },
         { id: "b-mateo", name: "Mateo Cruz", initials: "MC", specialty: "Barba & Clásicos", rating: "4.9", chair: "Silla 2" },
@@ -384,6 +458,8 @@
       if (!Array.isArray(merged.quickSales)) merged.quickSales = def.quickSales;
       if (!Array.isArray(merged.weeklyHistory)) merged.weeklyHistory = def.weeklyHistory;
       if (!Array.isArray(merged.monthlyHistory)) merged.monthlyHistory = def.monthlyHistory;
+      if (!Array.isArray(merged.styleGallery)) merged.styleGallery = def.styleGallery;
+      if (!Array.isArray(merged.products)) merged.products = def.products;
       if (merged.reviews && merged.reviews.length <= 2) merged.reviews = def.reviews;
       return applyUrlBrandOverrides(merged);
     } catch (e) {
