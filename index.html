@@ -34,6 +34,7 @@
           <button class="mode-btn active" data-mode-btn="client" id="btnModeClient">💈 Cliente</button>
           <button class="mode-btn" data-mode-btn="owner" id="btnModeOwner">👑 Dueño <span class="alert-dot" id="ownerAlertBadge" hidden></span></button>
         </div>
+        <button class="icon-pill owner-only-pill" id="btnLockOwner" title="Bloquear panel Dueño">🔒</button>
         <button class="icon-pill" id="btnOpenSettings" title="Personalizar barbería (Demo en vivo)">⚙️</button>
       </div>
     </div>
@@ -81,6 +82,10 @@
             <input type="number" id="setCommission" min="10" max="90" />
           </label>
           <label class="field">
+            <span>🔒 PIN privado del Dueño (4–8 dígitos)</span>
+            <input type="password" id="setOwnerPin" inputmode="numeric" maxlength="8" placeholder="Ej. 2580" />
+          </label>
+          <label class="field">
             <span>Horario visible</span>
             <input type="text" id="setHours" />
           </label>
@@ -108,6 +113,35 @@
           <button class="btn btn-outline" id="btnCancelSettings">Cancelar</button>
           <button class="btn btn-gold" id="btnSaveSettings">Guardar cambios</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner PIN Security Modal -->
+  <div class="modal-backdrop" id="ownerPinModal" hidden>
+    <div class="modal-panel" style="max-width:400px">
+      <div class="modal-head">
+        <div>
+          <h3>🔒 Acceso Exclusivo del Dueño</h3>
+          <p class="muted small">Ingresa tu PIN privado para ver ventas, caja y configuración.</p>
+        </div>
+        <button class="icon-pill" id="btnClosePinModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field full">
+          <span>PIN del Dueño</span>
+          <input type="password" id="ownerPinInput" class="pin-input" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" />
+        </label>
+        <p class="small muted" id="pinDefaultHint" style="margin-top:8px;text-align:center">
+          PIN inicial por defecto: <strong class="gold-text">1234</strong> (puedes cambiarlo en ⚙️ Configuración).
+        </p>
+        <p class="small danger-text" id="pinErrorMsg" style="margin-top:8px;text-align:center" hidden>
+          PIN incorrecto. Intenta de nuevo.
+        </p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" id="btnCancelPinModal">Cancelar</button>
+        <button class="btn btn-gold" id="btnSubmitPin">🔓 Entrar como Dueño</button>
       </div>
     </div>
   </div>
