@@ -264,6 +264,30 @@ body[data-mode="owner"] .brand-title {
   border-color: var(--border-gold);
 }
 
+.owner-only-pill {
+  display: none;
+}
+
+body[data-mode="owner"] .owner-only-pill {
+  display: grid;
+}
+
+/* Pure Client Link Mode (?vista=cliente): hide all Owner controls */
+body[data-client-only="true"] .mode-switch,
+body[data-client-only="true"] #btnOpenSettings,
+body[data-client-only="true"] #btnLockOwner,
+body[data-client-only="true"] .edit-name-pill {
+  display: none !important;
+}
+
+.pin-input {
+  text-align: center;
+  font-size: 24px !important;
+  font-weight: 900;
+  letter-spacing: 0.35em;
+  color: var(--gold-bright) !important;
+}
+
 .currency-select {
   height: 36px;
   padding: 0 10px;
