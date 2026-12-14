@@ -33,6 +33,7 @@
         currencyCode: "USD",
         currency: "$",
         commissionPct: 50,
+        ownerPin: "1234",
         hours: "Lun–Sáb 9:00 AM – 8:00 PM · Dom 10:00 AM – 4:00 PM",
         address: "Av. Principal #45-20 · Local 3 (Parqueadero gratis)",
         walkinsWaiting: 2,
@@ -467,9 +468,19 @@
     }
   }
 
+  function isClientOnlyUrl() {
+    try {
+      const v = (new URLSearchParams(window.location.search).get("vista") || "").toLowerCase();
+      return v === "cliente" || v === "client";
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getShareUrl() {
     const base = window.location.origin + window.location.pathname;
     const params = new URLSearchParams();
+    params.set("vista", "cliente");
     params.set("negocio", state.shop.name);
     if (state.shop.tagline) params.set("sub", state.shop.tagline);
     if (state.shop.currencyCode && state.shop.currencyCode !== "USD") {
@@ -670,6 +681,7 @@
     fromBase,
     toBase,
     money,
+    isClientOnlyUrl,
     getShareUrl,
     toast,
     copy,
