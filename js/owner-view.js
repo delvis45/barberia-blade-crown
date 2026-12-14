@@ -381,7 +381,7 @@
         </div>
         <div class="btn-row">
           <button class="btn btn-gold btn-sm" id="btnSaveDashBrand">💾 Guardar nombre</button>
-          <button class="btn btn-outline btn-sm" id="btnCopyCustomLink">🔗 Copiar link con mi nombre</button>
+          <button class="btn btn-emerald btn-sm" id="btnCopyCustomLink">🔗 Copiar link cliente (sin panel dueño)</button>
         </div>
       </section>
 
@@ -638,7 +638,7 @@
         if (t) state.shop.tagline = t;
         B.save();
       }
-      B.copy(B.getShareUrl(), `🔗 Link personalizado de "${state.shop.name}" copiado. Compártelo a tus clientes!`);
+      B.copy(B.getShareUrl(), `🔗 Link exclusivo para clientes de "${state.shop.name}" copiado (oculta Panel Dueño y ⚙️)!`);
     });
 
     root.querySelectorAll("[data-period]").forEach((btn) => {
