@@ -278,6 +278,18 @@
   document.getElementById("btnOpenSettings").addEventListener("click", openSettings);
   document.getElementById("btnCloseSettings").addEventListener("click", closeSettings);
   document.getElementById("btnCancelSettings").addEventListener("click", closeSettings);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeSettings();
+  });
+  pinModal.addEventListener("click", (e) => {
+    if (e.target === pinModal) closePinModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!modal.hidden) closeSettings();
+      if (!pinModal.hidden) closePinModal();
+    }
+  });
   document.getElementById("btnSaveSettings").addEventListener("click", () => {
     const s = B.get().shop;
     const code = document.getElementById("setCurrencyCode").value || "USD";
