@@ -1,19 +1,22 @@
-# Blade & Crown · Barber Club (Web App Interactiva PWA)
+# Barbería Web App Interactiva (PWA · White-Label)
 
-Web App Interactiva lista para usar o vender a cualquier barbería. Funciona en celular y PC sin descargas ni servidor (abre directamente `index.html`).
+Web App Interactiva lista para usar o vender a cualquier barbería. Publicada en **GitHub Pages** y optimizada para celular y PC (instalable como PWA).
 
-## Qué incluye (y por qué le encanta a dueños y clientes)
-### 💈 Vista Cliente (para link en Instagram, WhatsApp o QR en el espejo)
-- **Estado en vivo del local:** Próximo turno libre + **Fila sin cita en tiempo real** (*"2 personas · ~17 min"*).
-- **Reserva en 3 toques con Upsell inteligente:** Elige corte, agrega extras rápidos (+cejas, mascarilla, cera para llevar) que suben el ticket promedio, elige barbero y horario real (los ocupados se bloquean solos).
-- **Pase Digital de Cita** listo para enviar por WhatsApp en 1 clic.
-- **Tarjeta VIP Digital (6 cortes = 1 gratis)** + código de referidos (`TRAE1AMIGO`).
-- **Calificación QR de 5 segundos** con enrutamiento inteligente (4–5★ → Google Maps; 1–3★ → alerta privada al dueño).
+- **Demo en vivo:** https://delvis45.github.io/barberia-blade-crown/
 
-### 👑 Panel Dueño / Barbero (control total en 60 segundos)
-- **Caja hoy + Ticket promedio + Alerta de no-shows.**
-- **Cobro en 1 clic:** Al tocar **💰 Cobrar + Sello VIP**, suma a caja, calcula la comisión del barbero y le suma el sello VIP al cliente automáticamente.
-- **Liquidación automática por barbero** (porcentaje configurable en ⚙️).
-- **Control de Fila Sin Cita** sincronizado al instante con la vista cliente.
-- **Rescate de Clientes Dormidos (21+ días sin volver):** Detecta quién ya necesita corte y genera el WhatsApp personalizado para llenar horas muertas.
-- **Modo Demo White-Label (⚙️):** Cambia nombre, moneda, WhatsApp y comisión en 10 segundos frente a un dueño real para cerrar la venta en la misma reunión.
+## Funcionalidades incluidas
+
+### 💈 Vista Cliente (y Modo Cliente Puro `?vista=cliente`)
+- **4 Niveles de Corte según necesidad:** Corte Básico, Corte Normal, Corte Intermedio y Corte Profesional + extras en 1 toque.
+- **Programación libre cualquier día:** Accesos rápidos + calendario sin límite + frecuencia (*Única, Cada 15d, Cada 21d, Mensual*).
+- **Sugerencia inteligente anti-conflictos:** Si una hora está ocupada con un barbero, sugiere al instante otros barberos libres a esa misma hora o el siguiente turno libre.
+- **Sección y Sesión de Clientes (`👤 Mi Cuenta & Registro`):** Registro cualquier día, inicio de sesión rápido con WhatsApp, perfil de estilo, y gestión de citas (reprogramar día/hora o cancelar).
+- **Galería de Estilos & Tienda Grooming (`✂️ Estilos & Tienda`):** Selección directa de estilos + productos apartables por WhatsApp o sumados a la cita.
+- **Tarjeta VIP Digital (`👑 6=1`) + Calificación QR (`⭐`).**
+
+### 👑 Panel Dueño (Protegido con PIN privado)
+- **Candado con PIN de Dueño** (inicial `1234`, editable en `⚙️ Configuración`) + botón `🔒` de bloqueo rápido + **Enlace exclusivo para clientes** (`🔗 Copiar link cliente`) que oculta por completo los botones de Dueño y Configuración.
+- **Marca y equipo 100% editables:** Nombre de la barbería (edición directa en cabecera y dashboard), eslogan, WhatsApp, horario, dirección, porcentaje de comisión y nombres de los barberos.
+- **📊 Dashboard de Ventas:** Meta diaria con barra de progreso, utilidad neta local, gráfica en tiempo real (7 días / Mes), **⚡ Caja Rápida POS**, ranking de barberos, top servicios, cuadre por método de pago y reporte de cierre para WhatsApp.
+- **💱 Multimoneda en vivo (10 monedas):** USD, COP, MXN, EUR, PEN, CLP, ARS, DOP, GTQ y BOB con conversión automática.
+- **Agenda futura, liquidación automática por barbero, rescate de clientes inactivos (21+d), base de clientes registrados y escudo de reputación.**
