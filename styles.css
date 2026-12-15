@@ -953,7 +953,11 @@ body[data-client-only="true"] .edit-name-pill {
 
 .modal-panel {
   width: 100%;
-  max-width: 540px;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
   background: var(--bg-card);
   border: 1px solid var(--border-gold);
   border-radius: 18px;
@@ -963,21 +967,26 @@ body[data-client-only="true"] .edit-name-pill {
 
 .modal-head,
 .modal-foot {
-  padding: 16px 20px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .modal-foot {
   border-bottom: none;
   border-top: 1px solid var(--border);
+  flex-wrap: wrap;
 }
 
 .modal-body {
-  padding: 18px 20px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
 }
 
 /* Toast */
